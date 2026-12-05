@@ -73,7 +73,7 @@ resource requirements.
 - [x] Add deterministic unit tests for core compatibility decisions.
 - [x] Implement read-only CPU architecture, RAM and disk discovery code paths.
 - [x] Add a hardware-probe test.
-- [ ] Pass the full CI build/test matrix on Windows, Linux and macOS.
+- [x] Pass the C Core CI build/test matrix on Windows, Linux and macOS (2026-12-05).
 - [ ] Add GPU/VRAM adapters.
 - [ ] Define a versioned model metadata/catalog format.
 - [ ] Add local runtime detection and a provider interface.
