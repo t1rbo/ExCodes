@@ -78,7 +78,9 @@ resource requirements.
 - [ ] Define a versioned model metadata/catalog format.
 - [ ] Add local runtime detection and a provider interface.
 - [ ] Implement consent-based model download and integrity verification.
-- [ ] Connect the AI Hub to the desktop UI and editor.
+- [x] Expose the Core hardware probe to the Tauri desktop UI (initial diagnostics panel).
+- [ ] Verify Tauri + C Core build across Windows, Linux and macOS.
+- [ ] Add GPU/VRAM adapters and local AI runtime detection.
 
 ## Non-goals for this milestone
 
