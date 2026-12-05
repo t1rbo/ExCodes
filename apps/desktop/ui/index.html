@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ExCodes Alpha 0.3 — IDE + Vault + QA</title>
+<title>ExCodes Desktop — Beta Test 1.0</title>
 <meta name="description" content="ExCodes: 11 языков, Sandbox, Vault AES-256, 46 тестов, Ollama-агент. Один файл — бесплатно.">
 <style>
 @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.woff2') format('woff2')}
@@ -474,6 +474,7 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 #gate{padding:24px 14px 40px}
 }
 </style>
+<link rel="stylesheet" href="desktop.css">
 </head>
 <body>
 <div id="fx"><i></i><i></i><i></i><i></i><div class="gd"></div><div class="gr"></div></div>
@@ -482,7 +483,7 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 <svg viewBox="0 0 64 64"><polygon points="32,4 58.6,23.3 48.5,54.7 15.5,54.7 5.4,23.3" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" style="color:var(--pr)"/><text x="32" y="45" text-anchor="middle" font-size="33" font-weight="800" fill="currentColor" transform="rotate(-12 32 32)">E</text></svg>
 <span>ExCodes<i class="dot">.</i></span>
 </button>
-<span class="ver">ALPHA 0.3</span>
+<span class="ver">BETA TEST 1.0</span>
 <div class="sp"></div>
 <button class="tb g" id="runBtn" title="Запуск в Sandbox (Ctrl+Enter)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Запуск</span></button>
 <button class="tb p" id="testBtn" title="Прогнать тесты (Ctrl+T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span class="lbl">Тесты</span></button>
@@ -1989,5 +1990,6 @@ updateStatus();
 init();
 })();
 </script>
+<script src="desktop-bridge.js"></script>
 </body>
 </html>

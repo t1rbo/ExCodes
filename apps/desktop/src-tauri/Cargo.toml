@@ -1,15 +1,17 @@
 [package]
 name = "excodes-desktop"
-version = "0.1.0"
+version = "1.0.0-beta.1"
 description = "ExCodes cross-platform desktop development environment"
 authors = ["ExCodes contributors"]
 edition = "2021"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+cc = "1"
 
 [dependencies]
 tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
 
 [features]
 default = ["custom-protocol"]
