@@ -1,5 +1,6 @@
 add_library(excodes_core STATIC
     src/core.c
+    src/ai.c
 )
 
 target_include_directories(excodes_core
