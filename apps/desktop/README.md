@@ -1,16 +1,32 @@
 # ExCodes Desktop
 
-This directory is reserved for the cross-platform desktop shell.
+## Stack
+- Tauri 2 desktop shell (Rust).
+- Existing ExCodes HTML/CSS/JavaScript interface.
+- ExCodes Core native library in portable C11, built with CMake.
 
-## Planned stack
+Rust provides the desktop shell and platform integration. The application engine remains a separate C11 library.
 
-- Tauri 2 for the native desktop window and platform integration.
-- Existing ExCodes HTML/CSS/JavaScript UI as the initial frontend.
-- ExCodes Core (C11) as a separate native library.
-- A narrow, versioned IPC boundary between the desktop shell and Core.
+## Prerequisites
+Install Rust (stable), Node.js (LTS), and the native dependencies required by Tauri 2 for your operating system. Install CMake 3.20+ and a C11 compiler for the Core.
 
-## Current status
+## Run in development
+From this directory:
 
-The desktop shell has not been generated yet. This document records the intended boundary so the HTML application and native Core do not become tightly coupled.
+```sh
+npm install
+npm run dev
+```
 
-The first integration milestone is a desktop window that loads the existing UI without changing its behavior. Native execution features will be added only after the IPC and process-management design has been reviewed.
+## Build installers
+```sh
+npm run build
+```
+
+Tauri packaging has not yet been verified on Windows, Linux, or macOS. Platform-specific system dependencies may be required.
+
+## Current limitations
+- The desktop window loads a snapshot of the existing HTML frontend.
+- Native Core is not yet linked into the Tauri application.
+- No native code execution commands are exposed.
+- The snapshot must be synchronized with root `index.html` until an automated workflow is added.
