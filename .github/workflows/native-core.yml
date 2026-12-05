@@ -1,0 +1,27 @@
+name: ExCodes Native Core
+on:
+  push:
+    paths:
+      - 'native/core/**'
+      - '.github/workflows/native-core.yml'
+  pull_request:
+    paths:
+      - 'native/core/**'
+      - '.github/workflows/native-core.yml'
+  workflow_dispatch:
+jobs:
+  build-and-test:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S native/core -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
