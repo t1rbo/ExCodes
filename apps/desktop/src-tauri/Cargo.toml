@@ -1,0 +1,16 @@
+[package]
+name = "excodes-desktop"
+version = "0.1.0"
+description = "ExCodes cross-platform desktop development environment"
+authors = ["ExCodes contributors"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
