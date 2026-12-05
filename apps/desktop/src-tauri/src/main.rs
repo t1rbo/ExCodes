@@ -1,7 +1,127 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use serde::Serialize;
+use std::ffi::{CStr, CString};
+use std::os::raw::{c_char, c_int};
+use tauri::Manager;
+
+#[repr(C)]
+struct CoreInfo {
+    version_major: u32,
+    version_minor: u32,
+    version_patch: u32,
+    name: *const c_char,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct AiHardwareProfile {
+    architecture: c_int,
+    ram_total_mb: u64,
+    ram_available_mb: u64,
+    gpu_vram_available_mb: u64,
+    disk_available_mb: u64,
+    gpu_vram_known: u32,
+}
+
+unsafe extern "C" {
+    fn excodes_core_initialize() -> c_int;
+    fn excodes_core_get_info() -> CoreInfo;
+    fn excodes_ai_probe_hardware(
+        storage_path: *const c_char,
+        out_profile: *mut AiHardwareProfile,
+    ) -> c_int;
+}
+
+#[derive(Serialize)]
+struct CoreStatus {
+    name: String,
+    version: String,
+    initialized: bool,
+}
+
+#[derive(Serialize)]
+struct HardwareInfo {
+    architecture: String,
+    ram_total_mb: u64,
+    ram_available_mb: u64,
+    gpu_vram_available_mb: u64,
+    gpu_vram_known: bool,
+    disk_available_mb: u64,
+    storage_path: String,
+}
+
+#[tauri::command]
+fn core_status() -> Result<CoreStatus, String> {
+    let info = unsafe { excodes_core_get_info() };
+    if info.name.is_null() {
+        return Err("Core returned an empty name".to_string());
+    }
+
+    let name = unsafe { CStr::from_ptr(info.name) }
+        .to_string_lossy()
+        .into_owned();
+
+    Ok(CoreStatus {
+        name,
+        version: format!(
+            "{}.{}.{}",
+            info.version_major, info.version_minor, info.version_patch
+        ),
+        initialized: true,
+    })
+}
+
+#[tauri::command]
+fn hardware_probe(app: tauri::AppHandle) -> Result<HardwareInfo, String> {
+    let storage_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Cannot resolve app data directory: {error}"))?;
+
+    std::fs::create_dir_all(&storage_dir)
+        .map_err(|error| format!("Cannot prepare app data directory: {error}"))?;
+
+    let path = CString::new(storage_dir.to_string_lossy().as_bytes())
+        .map_err(|_| "Storage path contains an invalid NUL byte".to_string())?;
+
+    let mut profile = AiHardwareProfile::default();
+    let status = unsafe { excodes_ai_probe_hardware(path.as_ptr(), &mut profile) };
+    if status != 0 {
+        return Err(format!("Hardware probe failed with Core status {status}"));
+    }
+
+    let architecture = match profile.architecture {
+        1 => "x86_64",
+        2 => "ARM64",
+        _ => "unknown",
+    };
+
+    Ok(HardwareInfo {
+        architecture: architecture.to_string(),
+        ram_total_mb: profile.ram_total_mb,
+        ram_available_mb: profile.ram_available_mb,
+        gpu_vram_available_mb: profile.gpu_vram_available_mb,
+        gpu_vram_known: profile.gpu_vram_known != 0,
+        disk_available_mb: profile.disk_available_mb,
+        storage_path: storage_dir.to_string_lossy().into_owned(),
+    })
+}
+
 fn main() {
     tauri::Builder::default()
+        .setup(|_app| {
+            let status = unsafe { excodes_core_initialize() };
+            if status != 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    format!("ExCodes Core initialization failed: {status}"),
+                )
+                .into());
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![core_status, hardware_probe])
         .run(tauri::generate_context!())
         .expect("failed to run ExCodes Desktop");
 }
