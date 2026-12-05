@@ -3,9 +3,8 @@
 ## Goal
 
 ExCodes AI Hub helps users choose and manage local language models for coding.
-The initial design is local-first: after a model and its runtime are installed,
-prompts and source code stay on the user's machine unless the user explicitly
-chooses a remote provider.
+The initial design is local-first: prompts and source code stay on the user's
+machine unless the user explicitly chooses a remote provider.
 
 ## Planned workflow
 
@@ -26,20 +25,29 @@ chooses a remote provider.
 ## Initial implementation
 
 The C Core exposes a deterministic compatibility-assessment API in the
-excodes/ai.h public header. It accepts a hardware profile and model
-requirements and returns a compatibility level plus a reason. It performs no
-hardware probing, network access, downloading, process execution or inference.
+excodes/ai.h public header. A separate read-only probe gathers CPU architecture,
+physical and available RAM, and free space at a caller-selected storage path.
 
-The API deliberately separates detection from assessment. This makes the
-decision logic testable and allows Windows, Linux and macOS discovery adapters
-to be implemented independently.
+- Windows: GlobalMemoryStatusEx, GetNativeSystemInfo and GetDiskFreeSpaceExA.
+- macOS: sysctlbyname, Mach VM statistics and statvfs.
+- Linux/POSIX: sysconf and statvfs.
+
+GPU VRAM is explicitly marked unknown until a platform GPU adapter exists.
+When a model declares a VRAM requirement but VRAM has not been measured, the
+assessment returns LIMITED with GPU_MEMORY_UNKNOWN; unknown is not treated as
+zero or as measured incompatibility.
+
+The discovery and assessment layers are separate so each can be tested
+independently. The probe performs no network access, downloading, process
+execution or inference.
 
 ## Compatibility rules
 
 - Architecture mismatch is incompatible.
 - Available RAM below the model's minimum is incompatible.
-- Available VRAM below a declared minimum is incompatible.
+- Measured VRAM below a declared minimum is incompatible.
 - Free disk below the required installation/runtime space is incompatible.
+- Unknown VRAM where the model needs GPU memory is limited pending detection.
 - Meeting minimum requirements but missing recommended resources is limited.
 - Meeting declared recommended requirements is recommended.
 
@@ -63,14 +71,16 @@ resource requirements.
 
 - [x] Define a portable hardware profile and compatibility assessment API.
 - [x] Add deterministic unit tests for core compatibility decisions.
-- [ ] Build and run the C tests on Windows, Linux and macOS.
-- [ ] Implement read-only hardware discovery adapters per OS.
+- [x] Implement read-only CPU architecture, RAM and disk discovery code paths.
+- [x] Add a hardware-probe test.
+- [ ] Pass the full CI build/test matrix on Windows, Linux and macOS.
+- [ ] Add GPU/VRAM adapters.
 - [ ] Define a versioned model metadata/catalog format.
 - [ ] Add local runtime detection and a provider interface.
 - [ ] Implement consent-based model download and integrity verification.
 - [ ] Connect the AI Hub to the desktop UI and editor.
 
-## Non-goals for the first milestone
+## Non-goals for this milestone
 
 The compatibility API does not benchmark tokens per second, guarantee that a
 model will fit in memory, install drivers, modify system settings, or run a
