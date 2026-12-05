@@ -24,6 +24,14 @@ struct AiHardwareProfile {
     gpu_vram_known: u32,
 }
 
+#[repr(C)]
+struct NativeLanguageInfo {
+    id: c_int,
+    name: *const c_char,
+    language_id: *const c_char,
+    primary_extension: *const c_char,
+}
+
 unsafe extern "C" {
     fn excodes_core_initialize() -> c_int;
     fn excodes_core_get_info() -> CoreInfo;
@@ -31,6 +39,8 @@ unsafe extern "C" {
         storage_path: *const c_char,
         out_profile: *mut AiHardwareProfile,
     ) -> c_int;
+    fn excodes_language_count() -> usize;
+    fn excodes_language_at(index: usize) -> *const NativeLanguageInfo;
 }
 
 #[derive(Serialize)]
@@ -51,25 +61,54 @@ struct HardwareInfo {
     storage_path: String,
 }
 
+#[derive(Serialize)]
+struct LanguageInfo {
+    id: i32,
+    name: String,
+    language_id: String,
+    primary_extension: String,
+}
+
+fn native_string(value: *const c_char) -> Result<String, String> {
+    if value.is_null() {
+        return Err("Native Core returned a null string".to_string());
+    }
+    Ok(unsafe { CStr::from_ptr(value) }.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn core_status() -> Result<CoreStatus, String> {
     let info = unsafe { excodes_core_get_info() };
-    if info.name.is_null() {
-        return Err("Core returned an empty name".to_string());
-    }
-
-    let name = unsafe { CStr::from_ptr(info.name) }
-        .to_string_lossy()
-        .into_owned();
-
     Ok(CoreStatus {
-        name,
+        name: native_string(info.name)?,
         version: format!(
             "{}.{}.{}",
             info.version_major, info.version_minor, info.version_patch
         ),
         initialized: true,
     })
+}
+
+#[tauri::command]
+fn language_catalog() -> Result<Vec<LanguageInfo>, String> {
+    let count = unsafe { excodes_language_count() };
+    let mut languages = Vec::with_capacity(count);
+
+    for index in 0..count {
+        let pointer = unsafe { excodes_language_at(index) };
+        if pointer.is_null() {
+            return Err(format!("Language registry entry {index} is null"));
+        }
+        let item = unsafe { &*pointer };
+        languages.push(LanguageInfo {
+            id: item.id,
+            name: native_string(item.name)?,
+            language_id: native_string(item.language_id)?,
+            primary_extension: native_string(item.primary_extension)?,
+        });
+    }
+
+    Ok(languages)
 }
 
 #[tauri::command]
@@ -121,7 +160,11 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core_status, hardware_probe])
+        .invoke_handler(tauri::generate_handler![
+            core_status,
+            hardware_probe,
+            language_catalog
+        ])
         .run(tauri::generate_context!())
         .expect("failed to run ExCodes Desktop");
 }
