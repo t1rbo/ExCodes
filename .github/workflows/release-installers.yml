@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/ai-hub-foundation
+      - rebuild/desktop-v2
     tags:
       - 'v*'
 
@@ -21,19 +21,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Windows 10-11 x64 (NSIS)
+          - name: Windows x64 (NSIS)
             os: windows-latest
             bundles: nsis
-            artifact: excodes-windows-x64-installer
+            artifact: excodes-windows-x64
           - name: macOS Universal (DMG)
             os: macos-latest
             bundles: dmg
             target: universal-apple-darwin
-            artifact: excodes-macos-universal-dmg
+            artifact: excodes-macos-universal
           - name: Linux x64 (DEB RPM AppImage)
             os: ubuntu-22.04
             bundles: deb,rpm,appimage
-            artifact: excodes-linux-x64-installers
+            artifact: excodes-linux-x64
 
     runs-on: ${{ matrix.os }}
 
@@ -62,13 +62,13 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 22
 
       - name: Install frontend dependencies
         working-directory: ${{ env.APP_DIR }}
         run: npm install --no-audit --no-fund
 
-      - name: Generate platform icon formats from the supplied ExCodes logo
+      - name: Generate platform icon formats from the original ExCodes logo
         working-directory: ${{ env.APP_DIR }}
         run: npx tauri icon ../../assets/branding/excodes-app-icon.svg --output src-tauri/icons
 
@@ -87,11 +87,35 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: npm run build -- --bundles ${{ matrix.bundles }}
 
+      - name: Collect only distributable installer files (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-output | Out-Null
+          Get-ChildItem -Path apps/desktop/src-tauri/target -Recurse -File |
+            Where-Object { $_.Extension -in '.exe', '.msi' -and $_.FullName -match '\\bundle\\' } |
+            Copy-Item -Destination release-output
+          if (-not (Get-ChildItem release-output -File)) { throw 'No Windows installer was produced.' }
+
+      - name: Collect only distributable installer files (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p release-output
+          find apps/desktop/src-tauri/target -type f -path '*/bundle/*' -name '*.dmg' -exec cp {} release-output/ \;
+          test -n "$(find release-output -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+
+      - name: Collect only distributable installer files (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p release-output
+          find apps/desktop/src-tauri/target -type f -path '*/bundle/*' \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} release-output/ \;
+          test -n "$(find release-output -maxdepth 1 -type f -print -quit)"
+
       - name: Upload installer files
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: apps/desktop/src-tauri/target/**/release/bundle/**
+          path: release-output/*
           if-no-files-found: error
           retention-days: 30
 
@@ -110,5 +134,5 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
-          files: release-assets/**/*
+          files: release-assets/*
           generate_release_notes: true
