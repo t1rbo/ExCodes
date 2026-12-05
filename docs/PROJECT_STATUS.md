@@ -22,12 +22,14 @@ Evolve ExCodes from a single-file browser IDE into a cross-platform desktop deve
 - AI model compatibility assessment with explicit unknown-GPU state.
 - Read-only CPU architecture, RAM and free-disk discovery code for Windows, macOS and Linux/POSIX.
 - Tests for Core lifecycle, AI compatibility and hardware probing.
-- Tauri 2 application scaffold and minimal capability configuration.
-- Desktop frontend snapshot copied from the original root HTML file.
+- Tauri 2 application scaffold with a build script that compiles the C11 Core into the desktop binary.
+- Rust FFI and Tauri commands for Core status and read-only hardware probing.
+- Desktop UI panel that requests native Core status and hardware information.
+- Desktop-specific CSS/JS bridge; original root index.html and logo remain untouched.
+- Desktop CI workflow added to run cargo check on Windows, Linux and macOS; results are pending.
 - Beta version metadata, bug report template, QA policy and CI workflow.
 
 ## Not implemented or verified yet
-- C Core linkage into Tauri and frontend-to-native IPC/FFI.
 - GPU/VRAM discovery adapters.
 - Local runtime detection, model catalog, model downloads and inference.
 - Full language execution and process supervision, cancellation, timeouts and resource limits.
@@ -35,10 +37,9 @@ Evolve ExCodes from a single-file browser IDE into a cross-platform desktop deve
 - C Core CI build and CTest passed on Windows, macOS and Linux on 2026-12-05. This does not verify Tauri desktop packaging, native app startup or hardware behavior on every device.
 
 ## Next milestones
-1. Complete cross-platform CMake/CTest fixes and verification.
-2. Launch Tauri and verify the existing UI.
-3. Add repeatable frontend synchronization.
-4. Define versioned IPC before exposing native operations.
-5. Link C Core through a narrow FFI boundary.
-6. Implement runtime discovery and one language adapter end-to-end.
-7. Add process supervision, diagnostics, and platform-specific security controls.
+1. Verify Tauri + C Core cargo check on Windows, Linux and macOS.
+2. Build and launch the desktop app on Windows; verify the native diagnostics panel.
+3. Add a native project open/save workflow and a real workspace filesystem model.
+4. Simplify the editor layout around Explorer, editor, terminal and diagnostics.
+5. Implement safe process supervision and one real language adapter end-to-end.
+6. Add GPU/VRAM discovery and local AI runtime detection.
