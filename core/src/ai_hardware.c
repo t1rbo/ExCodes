@@ -40,6 +40,15 @@ static excodes_ai_probe_status probe_platform(
     MEMORYSTATUSEX memory;
     SYSTEM_INFO system_info;
     ULARGE_INTEGER available_bytes;
+    wchar_t wide_path[32768];
+    int wide_length;
+
+    wide_length = MultiByteToWideChar(
+        CP_UTF8, MB_ERR_INVALID_CHARS, storage_path, -1,
+        wide_path, (int)(sizeof(wide_path) / sizeof(wide_path[0])));
+    if (wide_length <= 0) {
+        return EXCODES_AI_PROBE_INVALID_ARGUMENT;
+    }
 
     memset(&memory, 0, sizeof(memory));
     memory.dwLength = sizeof(memory);
@@ -56,7 +65,7 @@ static excodes_ai_probe_status probe_platform(
         profile->architecture = EXCODES_AI_ARCH_UNKNOWN;
     }
 
-    if (!GetDiskFreeSpaceExA(storage_path, &available_bytes, NULL, NULL)) {
+    if (!GetDiskFreeSpaceExW(wide_path, &available_bytes, NULL, NULL)) {
         return EXCODES_AI_PROBE_SYSTEM_ERROR;
     }
 
