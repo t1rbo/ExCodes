@@ -3,6 +3,8 @@ name: Build ExCodes Installers
 on:
   workflow_dispatch:
   push:
+    branches:
+      - feature/ai-hub-foundation
     tags:
       - 'v*'
 
@@ -46,7 +48,7 @@ jobs:
           sudo apt-get install -y \
             build-essential curl file wget patchelf libssl-dev \
             libayatana-appindicator3-dev librsvg2-dev \
-            libwebkit2gtk-4.1-dev libxdo-dev
+            libwebkit2gtk-4.1-dev libxdo-dev libfuse2 rpm
 
       - name: Install NSIS
         if: runner.os == 'Windows'
