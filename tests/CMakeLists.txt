@@ -1,0 +1,6 @@
+add_executable(excodes_core_test
+    core_lifecycle_test.c
+)
+
+target_link_libraries(excodes_core_test PRIVATE excodes_core)
+add_test(NAME excodes_core_lifecycle COMMAND excodes_core_test)
