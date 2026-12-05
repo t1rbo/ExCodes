@@ -1,6 +1,7 @@
 #include "excodes/ai.h"
 
 #include <assert.h>
+#include <stddef.h>
 
 int main(void)
 {
