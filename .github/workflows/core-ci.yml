@@ -1,0 +1,32 @@
+name: Core CI
+
+on:
+  push:
+    branches:
+      - main
+      - desktop/foundation
+      - feature/ai-hub-foundation
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: CMake / CTest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DEXCODES_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
