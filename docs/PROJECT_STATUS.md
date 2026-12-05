@@ -3,48 +3,43 @@
 Last updated: 2026-12-05
 
 ## Goal
-
 Evolve ExCodes from a single-file browser IDE into a cross-platform desktop development environment for Windows, Linux, and macOS.
 
 ## Decisions
-
-- Preserve the existing `index.html` application as the initial UI source.
-- Do not replace, redraw, stylize, or delete the original ExCodes logo. Its exact source location must be identified during the frontend audit.
-- Native Core is written in portable C11 and built with CMake.
-- Tauri 2 is the planned desktop shell; Rust is used for shell/platform integration, not as a replacement for the C Core.
-- Keep language runtimes modular and load or start them only when requested.
-- Never claim a language is executable until its toolchain detection, invocation, cancellation, diagnostics, and tests work.
+- Preserve root `index.html` as the browser edition.
+- Desktop initially loads a snapshot at `apps/desktop/ui/index.html`.
+- Never replace, redraw, stylize, or delete the original ExCodes logo.
+- Native Core is portable C11 and built with CMake.
+- Tauri 2 / Rust provides the desktop shell and platform integration.
+- Keep language runtimes modular and load them only when requested.
+- Never claim a language is executable until detection, invocation, cancellation, diagnostics, and tests work.
 - Never execute user code through shell-string interpolation. Use validated executable paths and argument arrays.
-- A child process is not a security sandbox. Strong isolation requires platform-specific sandboxing.
+- A child process is not a security sandbox; strong isolation requires platform-specific sandboxing.
 
-## Repository baseline
-
-The `main` branch contains `index.html`, `README.md`, and `LICENSE`. The current HTML app is preserved unchanged by this foundation branch.
-
-## Implemented on this branch
-
+## Implemented on branch `desktop/foundation`
 - Root CMake project targeting C11.
-- Static `excodes_core` library.
-- Minimal allocation-free Core lifecycle API.
-- Initial lifecycle test.
-- Desktop shell boundary and project status documentation.
+- Static `excodes_core` library and minimal lifecycle API.
+- Initial Core lifecycle test source.
+- Tauri 2 application scaffold and minimal capability configuration.
+- Desktop frontend snapshot copied from the root HTML file.
+- Desktop setup documentation.
 
-## Not implemented yet
-
-- Tauri application scaffold.
+## Not implemented or verified yet
+- Native build and CTest execution.
+- Tauri dependency installation and desktop launch.
+- C Core linkage into Tauri.
 - Frontend-to-native IPC.
 - Runtime discovery and language adapters.
-- Process supervisor, cancellation, timeouts, and resource limits.
+- Process supervision, cancellation, timeouts, and resource limits.
 - Plugin system and lazy module lifecycle.
 - Installers and platform-specific packaging.
-- Automated CI builds and cross-platform tests.
+- Automated CI and cross-platform tests.
 
 ## Next milestones
-
-1. Build and run the Core lifecycle test on the available development platform.
-2. Audit the existing HTML UI and locate the original logo asset.
-3. Generate the Tauri 2 desktop shell in `apps/desktop`.
-4. Load the existing UI unchanged in the desktop window.
-5. Define a versioned IPC protocol before exposing native operations.
-6. Implement runtime discovery, then one language adapter end-to-end.
-7. Add process supervision, cancellation, diagnostics, and platform-specific security controls.
+1. Build the Core and run its lifecycle test.
+2. Launch Tauri and verify the existing UI.
+3. Add repeatable frontend synchronization.
+4. Define versioned IPC before exposing native operations.
+5. Link C Core through a narrow FFI boundary.
+6. Implement runtime discovery and one language adapter end-to-end.
+7. Add process supervision, diagnostics, and platform-specific security controls.
