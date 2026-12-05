@@ -32,7 +32,7 @@ Evolve ExCodes from a single-file browser IDE into a cross-platform desktop deve
 - Local runtime detection, model catalog, model downloads and inference.
 - Full language execution and process supervision, cancellation, timeouts and resource limits.
 - Installer and desktop startup validation on all target platforms.
-- Full CI matrix is still under validation; a local Linux CMake/CTest run is not a substitute for Windows/macOS verification.
+- C Core CI build and CTest passed on Windows, macOS and Linux on 2026-12-05. This does not verify Tauri desktop packaging, native app startup or hardware behavior on every device.
 
 ## Next milestones
 1. Complete cross-platform CMake/CTest fixes and verification.
