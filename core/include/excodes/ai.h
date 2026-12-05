@@ -19,7 +19,15 @@ typedef struct excodes_ai_hardware_profile {
     uint64_t ram_available_mb;
     uint64_t gpu_vram_available_mb;
     uint64_t disk_available_mb;
+    /* Zero means GPU memory has not been measured. */
+    uint32_t gpu_vram_known;
 } excodes_ai_hardware_profile;
+
+typedef enum excodes_ai_probe_status {
+    EXCODES_AI_PROBE_OK = 0,
+    EXCODES_AI_PROBE_INVALID_ARGUMENT = 1,
+    EXCODES_AI_PROBE_SYSTEM_ERROR = 2
+} excodes_ai_probe_status;
 
 typedef struct excodes_ai_model_requirements {
     const char *model_id;
@@ -46,13 +54,25 @@ typedef enum excodes_ai_reason {
     EXCODES_AI_REASON_INSUFFICIENT_RAM = 3,
     EXCODES_AI_REASON_INSUFFICIENT_VRAM = 4,
     EXCODES_AI_REASON_INSUFFICIENT_DISK = 5,
-    EXCODES_AI_REASON_BELOW_RECOMMENDED_RESOURCES = 6
+    EXCODES_AI_REASON_BELOW_RECOMMENDED_RESOURCES = 6,
+    EXCODES_AI_REASON_GPU_MEMORY_UNKNOWN = 7
 } excodes_ai_reason;
 
 typedef struct excodes_ai_assessment {
     excodes_ai_compatibility compatibility;
     excodes_ai_reason reason;
 } excodes_ai_assessment;
+
+/*
+ * Reads host architecture, physical/available RAM and free space on the
+ * filesystem containing storage_path. Uses read-only OS APIs.
+ * GPU memory is left unknown until a platform GPU adapter is available.
+ * storage_path must name an existing directory or file.
+ */
+excodes_ai_probe_status excodes_ai_probe_hardware(
+    const char *storage_path,
+    excodes_ai_hardware_profile *out_profile
+);
 
 /* Pure assessment only: no probing, network, download, process or inference. */
 excodes_ai_assessment excodes_ai_assess_model(
