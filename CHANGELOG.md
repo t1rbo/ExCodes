@@ -8,7 +8,9 @@ This is a pre-release for testing, not a stable release.
 
 - Added the initial C11 Core foundation.
 - Added the first AI Hub hardware/model compatibility assessment API.
-- Added deterministic compatibility test cases.
+- Added read-only hardware discovery for CPU architecture, RAM and free disk space on Windows, macOS and Linux/POSIX.
+- Added an explicit unknown-VRAM state and CPU-only compatibility coverage.
+- Added deterministic compatibility and hardware probe tests.
 - Added the Tauri 2 desktop application scaffold.
 - Added beta testing, bug reporting and triage documentation.
 - Added a Windows/Linux/macOS CI workflow for the C Core.
@@ -16,6 +18,6 @@ This is a pre-release for testing, not a stable release.
 ### Limitations
 
 - Desktop packaging and startup are not yet verified across platforms.
-- Native hardware discovery and local AI runtime integration are not implemented.
+- GPU VRAM adapters and local AI runtime integration are not implemented.
 - Full language execution and process supervision are not implemented.
 - Bugs and incomplete functionality are expected during beta testing.
