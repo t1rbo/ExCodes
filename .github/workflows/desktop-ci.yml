@@ -35,6 +35,19 @@ jobs:
             libxdo-dev \
             wget
 
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Generate platform icons from the original ExCodes logo
+        working-directory: apps/desktop
+        run: npx tauri icon ../../assets/branding/excodes-app-icon.svg --output src-tauri/icons
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
