@@ -41,8 +41,6 @@ static excodes_ai_probe_status probe_platform(
     SYSTEM_INFO system_info;
     ULARGE_INTEGER available_bytes;
 
-    (void)storage_path;
-
     memset(&memory, 0, sizeof(memory));
     memory.dwLength = sizeof(memory);
     if (!GlobalMemoryStatusEx(&memory)) {
@@ -65,6 +63,59 @@ static excodes_ai_probe_status probe_platform(
     profile->ram_total_mb = bytes_to_mb((uint64_t)memory.ullTotalPhys);
     profile->ram_available_mb = bytes_to_mb((uint64_t)memory.ullAvailPhys);
     profile->disk_available_mb = bytes_to_mb((uint64_t)available_bytes.QuadPart);
+    return EXCODES_AI_PROBE_OK;
+}
+
+#elif defined(__APPLE__)
+
+#include <mach/mach.h>
+#include <mach/mach_host.h>
+#include <mach/vm_statistics.h>
+#include <sys/statvfs.h>
+#include <sys/sysctl.h>
+
+static excodes_ai_probe_status probe_platform(
+    const char *storage_path,
+    excodes_ai_hardware_profile *profile)
+{
+    uint64_t total_memory_bytes = 0;
+    size_t total_memory_size = sizeof(total_memory_bytes);
+    vm_size_t page_size = 0;
+    vm_statistics64_data_t vm_stats;
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    struct statvfs disk;
+    uint64_t available_pages;
+
+    if (sysctlbyname("hw.memsize", &total_memory_bytes,
+                     &total_memory_size, NULL, 0) != 0 ||
+        total_memory_bytes == 0) {
+        return EXCODES_AI_PROBE_SYSTEM_ERROR;
+    }
+
+    if (host_page_size(mach_host_self(), &page_size) != KERN_SUCCESS ||
+        page_size == 0) {
+        return EXCODES_AI_PROBE_SYSTEM_ERROR;
+    }
+
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
+                          (host_info64_t)&vm_stats, &count) != KERN_SUCCESS) {
+        return EXCODES_AI_PROBE_SYSTEM_ERROR;
+    }
+
+    if (statvfs(storage_path, &disk) != 0) {
+        return EXCODES_AI_PROBE_SYSTEM_ERROR;
+    }
+
+    available_pages = (uint64_t)vm_stats.free_count +
+                      (uint64_t)vm_stats.inactive_count +
+                      (uint64_t)vm_stats.speculative_count;
+
+    profile->architecture = detect_compile_architecture();
+    profile->ram_total_mb = bytes_to_mb(total_memory_bytes);
+    profile->ram_available_mb = bytes_to_mb(
+        multiply_saturated(available_pages, (uint64_t)page_size));
+    profile->disk_available_mb = bytes_to_mb(multiply_saturated(
+        (uint64_t)disk.f_bavail, (uint64_t)disk.f_frsize));
     return EXCODES_AI_PROBE_OK;
 }
 
