@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ExCodes Alpha 0.3 — IDE + Vault + QA</title>
-<meta name="description" content="ExCodes: 11 языков, Sandbox, Vault AES-256, 46 тестов, Ollama-агент. Один файл — бесплатно.">
+<title>ExCodes Beta 0.4 — Modular Development Environment</title>
+<meta name="description" content="ExCodes Beta 0.4: единая среда разработки, 11 языков, Sandbox, Vault и QA Lab. Бесплатный автономный HTML.">
 <style>
 @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.woff2') format('woff2')}
 @font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-600-normal.woff2') format('woff2')}
@@ -474,6 +474,85 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 #gate{padding:24px 14px 40px}
 }
 </style>
+
+<style id="excodes-beta-redesign">
+/* ExCodes Beta 0.4 — visual refresh. The original brand mark is intentionally untouched. */
+:root{
+  --h:258;--st:78%;
+  --bg:#f5f6fb;--sf:#ffffff;--sf2:#eef0f7;--tx:#191b2b;--mu:#687087;
+  --bd:#e2e5ef;--bd2:#cfd4e3;--code:#fbfcff;--ct:#22263a;
+  --top:60px;--rail:60px;--side:252px;--agent:318px;
+  --sh:0 8px 26px rgba(27,31,56,.055);--shl:0 18px 48px rgba(27,31,56,.12);
+}
+[data-theme=dark]{
+  --bg:#10111a;--sf:#181a27;--sf2:#202336;--tx:#f0f1fa;--mu:#a0a6bd;
+  --bd:#2b3045;--bd2:#3a415b;--code:#141725;--ct:#e8eaf5;
+  --sh:0 8px 26px rgba(0,0,0,.22);--shl:0 18px 48px rgba(0,0,0,.38);
+}
+body{letter-spacing:.005em}
+#top{padding:0 16px;gap:10px;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom-color:var(--bd)}
+.ver{letter-spacing:.1em;font-size:9px}
+.tb{height:35px;border-radius:11px}
+.tb.p{box-shadow:0 5px 16px hsl(var(--h) 75% 55%/.16)}
+#gate{padding:clamp(28px,4vw,54px) 22px 54px}
+.gw{max-width:1240px}
+.badge{padding:8px 15px;letter-spacing:.025em}
+h1{font-size:clamp(34px,5vw,58px);letter-spacing:-2.3px;line-height:1.02}
+.lead{max-width:760px;font-size:15.5px}
+.mods{gap:12px;margin:26px 0}
+.mod{border-radius:17px;padding:17px;background:color-mix(in srgb,var(--sf) 92%,var(--ps));box-shadow:var(--sh)}
+.mod .ic{width:34px;height:34px;border-radius:11px}
+.lang-grid{gap:13px}
+.lc{border-radius:18px;padding:18px;background:var(--sf);box-shadow:0 3px 14px rgba(27,31,56,.025)}
+.lc:hover{transform:translateY(-3px);box-shadow:var(--shl)}
+.lc .lg{width:44px;height:44px}
+.card{border-radius:22px;padding:clamp(16px,2.4vw,25px);box-shadow:var(--sh)}
+.tabs{border-radius:15px}
+.tabs button{height:40px}
+.inp,.note,.oauth,.word,.quiz button{border-radius:12px}
+#app{background:var(--bg)}
+#rail{padding-top:12px;background:var(--sf);border-right-color:var(--bd)}
+.rl{width:42px;height:42px;border-radius:13px}
+.rl.on{box-shadow:inset 0 0 0 1px var(--pb)}
+#side,#agent{background:var(--sf)}
+#center{background:var(--bg)}
+#tabs{background:var(--sf)}
+.tab{height:38px}
+#edwrap{background:var(--code)}
+#gut{background:var(--code)}
+#sand{background:var(--sf)}
+#handle{background:var(--sf)}
+.sh{padding:8px 11px}
+.stb{padding:6px 11px;border-radius:9px}
+.sb{padding:8px 13px}
+#bridge,#aset{padding:12px;border-bottom-color:var(--bd)}
+#tree{padding:9px 8px 16px}
+.tn{height:31px;border-radius:9px}
+.ph{padding:11px 10px 9px}
+.sfoot{padding:8px 11px}
+#toasts{max-width:min(420px,calc(100vw - 24px))}
+button,.tb,.lc,.mod,.card{ -webkit-tap-highlight-color:transparent }
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+@media(max-width:1040px){
+  :root{--side:250px;--agent:310px}
+  #side,#agent{border-color:var(--bd);border-radius:0 16px 16px 0}
+  #agent{border-radius:16px 0 0 16px}
+}
+@media(max-width:640px){
+  #top{padding:0 8px;gap:5px}
+  .tb{height:32px}
+  .tb.i{width:32px}
+  #gate{padding:24px 12px 34px}
+  h1{letter-spacing:-1.5px}
+  .mods{gap:8px}
+  .mod{padding:12px}
+  .lc{padding:13px}
+  .card{padding:14px;border-radius:17px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
 </head>
 <body>
 <div id="fx"><i></i><i></i><i></i><i></i><div class="gd"></div><div class="gr"></div></div>
@@ -482,7 +561,7 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 <svg viewBox="0 0 64 64"><polygon points="32,4 58.6,23.3 48.5,54.7 15.5,54.7 5.4,23.3" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" style="color:var(--pr)"/><text x="32" y="45" text-anchor="middle" font-size="33" font-weight="800" fill="currentColor" transform="rotate(-12 32 32)">E</text></svg>
 <span>ExCodes<i class="dot">.</i></span>
 </button>
-<span class="ver">ALPHA 0.3</span>
+<span class="ver">BETA 0.4</span>
 <div class="sp"></div>
 <button class="tb g" id="runBtn" title="Запуск в Sandbox (Ctrl+Enter)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Запуск</span></button>
 <button class="tb p" id="testBtn" title="Прогнать тесты (Ctrl+T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span class="lbl">Тесты</span></button>
@@ -498,7 +577,7 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 <main>
 <section id="gate">
 <div class="gw">
-<span class="badge"><span class="led"></span>Один HTML-файл · 11 языков · бесплатно</span>
+<span class="badge"><span class="led"></span>BETA TEST · 11 языков · один HTML-файл</span>
 <h1>Всё в одном.<br><em>Ничего не платишь.</em></h1>
 <p class="lead">Редактор, песочница, зашифрованное хранилище, лаборатория тестов и ИИ-агент — собраны в один файл. Открывается двойным кликом, публикуется на GitHub Pages бесплатно.</p>
 <div class="mods">
@@ -839,13 +918,13 @@ visualbasic:'\' ExCodes starter — Visual Basic\nModule Module1\n  Function Gre
 html:'<!DOCTYPE html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8">\n<title>ExCodes preview</title>\n<link rel="stylesheet" href="src/style.css">\n</head>\n<body>\n<main class="card">\n<h1>ExCodes<span>.</span></h1>\n<p>Живое превью проекта из Sandbox.</p>\n<button id="go">Запустить логику</button>\n<pre id="out"></pre>\n</main>\n<script src="src/main.js"><\/script>\n</body>\n</html>\n',
 css:'body{font-family:system-ui,sans-serif;background:#f7f5fc;color:#17102b;display:grid;place-items:center;min-height:100vh;margin:0}\n.card{background:#fff;border:1px solid #e9e4f5;border-radius:18px;padding:28px 32px;box-shadow:0 18px 50px rgba(139,92,246,.18);max-width:420px}\nh1{margin:0 0 6px;font-size:30px;letter-spacing:-1px}\nh1 span{color:#8b5cf6}\np{color:#6b6478;margin:0 0 16px}\nbutton{background:#8b5cf6;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer}\nbutton:hover{background:#7c3aed}\npre{background:#f7f5fc;border-radius:10px;padding:12px;font-size:12px;min-height:20px;white-space:pre-wrap}\n',
 json:'{\n  "name": "excodes-project",\n  "version": "0.3.0",\n  "description": "ExCodes starter project",\n  "author": "t1rbo",\n  "license": "MIT"\n}\n',
-markdown:'# ExCodes Project\nСтартовый репозиторий, созданный ExCodes Alpha 0.3.\n\n## Структура\n- `src/` — исходный код\n- `tests/` — тесты\n\n## Принципы\n- Приватность: код не покидает компьютер\n- Скорость: локальное выполнение\n- Простота: понятный интерфейс\n- Открытость: open source\n\nMade by @t1rbo\n'
+markdown:'# ExCodes Project\nСтартовый репозиторий, созданный ExCodes Beta 0.4.\n\n## Структура\n- `src/` — исходный код\n- `tests/` — тесты\n\n## Принципы\n- Приватность: код не покидает компьютер\n- Скорость: локальное выполнение\n- Простота: понятный интерфейс\n- Открытость: open source\n\nMade by @t1rbo\n'
 };
 var acts=[];
 acts.push({type:'create_folder',path:'src'});
 acts.push({type:'create_folder',path:'tests'});
 acts.push({type:'create_file',path:main,content:bodies[langId]||'// ExCodes starter — '+L.n+'\n'});
-acts.push({type:'create_file',path:'README.md',content:'# ExCodes · '+L.n+'\nСтартовый репозиторий, созданный ExCodes Alpha 0.3.\n\n## Структура\n- `'+main+'` — точка входа\n- `tests/` — тесты\n\nMade by @t1rbo\n'});
+acts.push({type:'create_file',path:'README.md',content:'# ExCodes · '+L.n+'\nСтартовый репозиторий, созданный ExCodes Beta 0.4.\n\n## Структура\n- `'+main+'` — точка входа\n- `tests/` — тесты\n\nMade by @t1rbo\n'});
 acts.push({type:'create_file',path:'.gitignore',content:'# ExCodes\nnode_modules/\n__pycache__/\n*.exe\n*.o\n*.obj\nbin/\nobj/\ntarget/\n'});
 if(langId==='javascript'){
 acts.push({type:'create_file',path:'index.html',content:bodies.html});
@@ -1978,7 +2057,7 @@ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)S.c
 $('#gateTestN').textContent=totalTests();
 applyCfg();renderLangGrid();renderTree();renderTabs();renderEditor();computeProblems();updateCtx();
 if(innerWidth<=1040){$('#sideClose').style.display='grid';$('#agentClose').style.display='grid';}
-clog('ExCodes Alpha 0.3 запущен · файлов: '+FS.files().length+' · 11 языков · всё в одном файле','ok');
+clog('ExCodes Beta 0.4 запущен · файлов: '+FS.files().length+' · 11 языков · всё в одном файле','ok');
 if(S.session&&S.profile){$('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
 S.view='home';renderRail();switchView();renderHome();
 if(!S.chat.length)S.chat=[{role:'agent',text:'С возвращением! Скажи «исправь», «тесты», «readme», «объясни» или «запусти».'}];
