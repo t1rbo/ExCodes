@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod runtime;
+
 use std::ffi::{c_char, CStr};
 
 #[repr(C)]
@@ -46,6 +48,11 @@ fn core_status() -> Result<CoreStatus, String> {
     })
 }
 
+#[tauri::command]
+fn detect_runtimes() -> Vec<runtime::RuntimeInfo> {
+    runtime::detect_runtimes()
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|_app| {
@@ -57,7 +64,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core_status])
+        .invoke_handler(tauri::generate_handler![core_status, detect_runtimes])
         .run(tauri::generate_context!())
         .expect("failed to run ExCodes Desktop");
 }
