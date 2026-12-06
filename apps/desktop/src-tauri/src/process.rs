@@ -30,7 +30,7 @@ struct Captured {
     truncated: bool,
 }
 
-fn drain_pipe<R: Read + Send + 'static>(mut pipe: R, target: Arc<Mutex<Captured>>) {
+fn drain_pipe<R: Read + Send + 'static>(mut pipe: R, target: Arc<Mutex<Captured>>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let mut chunk = [0_u8; 8192];
         loop {
@@ -50,19 +50,15 @@ fn drain_pipe<R: Read + Send + 'static>(mut pipe: R, target: Arc<Mutex<Captured>
                 }
             }
         }
-    });
+    })
 }
 
 fn collect_output(child: &mut Child, timeout: Duration) -> Result<(ExitStatus, String, String, bool, bool), String> {
     let stdout = Arc::new(Mutex::new(Captured { bytes: Vec::new(), truncated: false }));
     let stderr = Arc::new(Mutex::new(Captured { bytes: Vec::new(), truncated: false }));
 
-    if let Some(pipe) = child.stdout.take() {
-        drain_pipe(pipe, Arc::clone(&stdout));
-    }
-    if let Some(pipe) = child.stderr.take() {
-        drain_pipe(pipe, Arc::clone(&stderr));
-    }
+    let stdout_thread = child.stdout.take().map(|pipe| drain_pipe(pipe, Arc::clone(&stdout)));
+    let stderr_thread = child.stderr.take().map(|pipe| drain_pipe(pipe, Arc::clone(&stderr)));
 
     let started = Instant::now();
     let mut timed_out = false;
@@ -78,8 +74,9 @@ fn collect_output(child: &mut Child, timeout: Duration) -> Result<(ExitStatus, S
         }
     };
 
-    // The child has exited; reader threads finish once the pipe reaches EOF.
-    thread::sleep(Duration::from_millis(10));
+    // Join readers so all buffered output is captured before returning.
+    if let Some(handle) = stdout_thread { let _ = handle.join(); }
+    if let Some(handle) = stderr_thread { let _ = handle.join(); }
     let out = stdout.lock().map_err(|_| "stdout capture lock failed".to_string())?;
     let err = stderr.lock().map_err(|_| "stderr capture lock failed".to_string())?;
     Ok((
