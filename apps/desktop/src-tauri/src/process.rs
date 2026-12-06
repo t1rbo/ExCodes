@@ -14,7 +14,7 @@ const MAX_OUTPUT_BYTES: usize = 131_072;
 const RUN_TIMEOUT: Duration = Duration::from_secs(12);
 const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 pub struct RunResult {
     pub exit_code: Option<i32>,
     pub stdout: String,
