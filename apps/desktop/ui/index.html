@@ -629,6 +629,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 </button>
 <span class="ver">ALPHA 0.1</span>
 <div class="sp"></div>
+<button class="tb" id="runtimeBtn" title="Менеджер языков"><span class="lbl">Языки</span></button>
 <button class="tb g" id="runBtn" title="Запуск в Sandbox (Ctrl+Enter)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Запуск</span></button>
 <button class="tb p" id="testBtn" title="Прогнать тесты (Ctrl+T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span class="lbl">Тесты</span></button>
 <button class="tb" id="pubBtn" title="Публикация"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5m0 0-6 6m6-6 6 6"/><path d="M4 21h16"/></svg><span class="lbl">Публикация</span></button>
@@ -1075,6 +1076,30 @@ if(a){var b=document.createElement('button');b.textContent=a.label;b.onclick=fun
 $('#toasts').appendChild(el);setTimeout(kill,a?7000:3600);}
 var mC=null;
 function modal(h,a){$('#modal').hidden=false;$('#mbox').innerHTML=h;mC=function(){$('#modal').hidden=true;$('#mbox').innerHTML='';mC=null;};if(a)a();}
+
+async function openRuntimeManager(){
+  var invoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
+  modal('<h3>Менеджер языков</h3><p class="cs">ExCodes проверит инструменты и установит выбранный пакет через системный менеджер пакетов. Установка запускается только после твоего нажатия.</p><div id="runtimeRows" class="stack"><div class="empty">Проверяем инструменты…</div></div><div class="mf"><button class="mb" id="runtimeClose">Закрыть</button></div>',function(){
+    $('#runtimeClose').onclick=function(){if(mC)mC();};
+  });
+  if(!invoke){$('#runtimeRows').innerHTML='<div class="note e">Менеджер доступен только в установленной desktop-версии.</div>';return;}
+  async function refresh(){
+    try{
+      var items=await invoke('runtime_catalog');
+      $('#runtimeRows').innerHTML=items.map(function(x){
+        return '<div class="panel" style="padding:11px;margin:7px 0;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>'+esc(x.name)+'</b><div class="cs" style="margin:3px 0 0">'+(x.installed?esc(x.version||'Установлено'):'Не найдено')+'</div></div><span class="lv '+(x.installed?'ok':'warn')+'">'+(x.installed?'ГОТОВО':'НЕТ')+'</span>'+(x.installed?'':'<button class="mb ok" data-runtime-install="'+esc(x.id)+'">Установить</button>')+'</div>';
+      }).join('');
+      $$('[data-runtime-install]').forEach(function(b){b.onclick=async function(){
+        var id=b.dataset.runtimeInstall;b.disabled=true;b.textContent='Установка…';
+        try{var message=await invoke('install_runtime',{id:id});toast(message||'Установка завершена','ok');}
+        catch(error){toast(String(error),'err');}
+        await refresh();
+      };});
+    }catch(error){$('#runtimeRows').innerHTML='<div class="note e">'+esc(String(error))+'</div>';}
+  }
+  await refresh();
+}
+$('#runtimeBtn').onclick=openRuntimeManager;
 $('#modal').onclick=function(e){if(e.target===$('#modal')&&mC)mC();};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(mC)mC();closeDrawer();}});
 function closeDrawer(){$('#drawer').hidden=true;$('#scrim').hidden=true;}
