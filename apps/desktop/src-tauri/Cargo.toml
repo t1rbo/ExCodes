@@ -1,6 +1,6 @@
 [package]
 name = "excodes-desktop"
-version = "1.0.0-beta.2"
+version = "0.1.0-alpha.1"
 description = "ExCodes cross-platform desktop development environment"
 authors = ["ExCodes contributors"]
 edition = "2021"
