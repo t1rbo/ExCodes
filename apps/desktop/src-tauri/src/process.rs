@@ -230,6 +230,77 @@ fn unique_suffix() -> u128 {
 }
 
 
+
+    fn python_launcher() -> Option<(String, Vec<String>)> {
+        if Command::new("py").args(["-3", "--version"]).output().is_ok() {
+            Some(("py".into(), vec!["-3".into()]))
+        } else if Command::new("python").arg("--version").output().is_ok() {
+            Some(("python".into(), Vec::new()))
+        } else {
+            None
+        }
+    }
+
+    #[test]
+    fn python_output_is_capped_without_deadlocking() {
+        if python_launcher().is_none() {
+            return;
+        }
+        let result = run_source("output.py".into(), "print('X' * 200000)".into()).unwrap();
+        assert_eq!(result.exit_code, Some(0));
+        assert!(result.stdout.len() <= MAX_OUTPUT_BYTES);
+        assert!(result.output_truncated);
+    }
+
+    #[test]
+    fn python_stderr_is_captured_separately() {
+        if python_launcher().is_none() {
+            return;
+        }
+        let result = run_source(
+            "stderr.py".into(),
+            "import sys; print('EXCODES_STDERR_CHECK', file=sys.stderr)".into(),
+        ).unwrap();
+        assert_eq!(result.exit_code, Some(0));
+        assert!(result.stderr.contains("EXCODES_STDERR_CHECK"));
+        assert!(!result.stdout.contains("EXCODES_STDERR_CHECK"));
+    }
+
+    #[test]
+    fn timed_out_child_is_terminated_and_reported() {
+        let Some((program, mut args)) = python_launcher() else {
+            return;
+        };
+        args.extend(["-c".into(), "import time; time.sleep(3)".into()]);
+        let cwd = std::env::temp_dir();
+        let (_, _, _, timed_out, _) =
+            run_command(&program, &args, &cwd, Duration::from_millis(150)).unwrap();
+        assert!(timed_out);
+    }
+
+    #[test]
+    fn concurrent_python_runs_keep_their_output_isolated() {
+        if python_launcher().is_none() {
+            return;
+        }
+        let workers: Vec<_> = (0..6)
+            .map(|index| {
+                thread::spawn(move || {
+                    let marker = format!("EXCODES_PARALLEL_{index}");
+                    let source = format!("print('{marker}')");
+                    let result = run_source("parallel.py".into(), source).unwrap();
+                    assert_eq!(result.exit_code, Some(0));
+                    assert!(result.stdout.contains(&marker));
+                })
+            })
+            .collect();
+
+        for worker in workers {
+            worker.join().expect("parallel runner thread panicked");
+        }
+    }
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
