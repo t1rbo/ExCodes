@@ -1,0 +1,224 @@
+use serde::Serialize;
+use std::{
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+    process::{Child, Command, ExitStatus, Stdio},
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+
+const MAX_SOURCE_BYTES: usize = 1_048_576;
+const MAX_OUTPUT_BYTES: usize = 262_144;
+const RUN_TIMEOUT: Duration = Duration::from_secs(12);
+const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[derive(Serialize)]
+pub struct RunResult {
+    pub exit_code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+    pub duration_ms: u128,
+    pub timed_out: bool,
+    pub output_truncated: bool,
+    pub stage: String,
+}
+
+struct Captured {
+    bytes: Vec<u8>,
+    truncated: bool,
+}
+
+fn drain_pipe<R: Read + Send + 'static>(mut pipe: R, target: Arc<Mutex<Captured>>) {
+    thread::spawn(move || {
+        let mut chunk = [0_u8; 8192];
+        loop {
+            match pipe.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(count) => {
+                    if let Ok(mut captured) = target.lock() {
+                        let remaining = MAX_OUTPUT_BYTES.saturating_sub(captured.bytes.len());
+                        let keep = remaining.min(count);
+                        captured.bytes.extend_from_slice(&chunk[..keep]);
+                        if keep < count {
+                            captured.truncated = true;
+                        }
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+}
+
+fn collect_output(child: &mut Child, timeout: Duration) -> Result<(ExitStatus, String, String, bool, bool), String> {
+    let stdout = Arc::new(Mutex::new(Captured { bytes: Vec::new(), truncated: false }));
+    let stderr = Arc::new(Mutex::new(Captured { bytes: Vec::new(), truncated: false }));
+
+    if let Some(pipe) = child.stdout.take() {
+        drain_pipe(pipe, Arc::clone(&stdout));
+    }
+    if let Some(pipe) = child.stderr.take() {
+        drain_pipe(pipe, Arc::clone(&stderr));
+    }
+
+    let started = Instant::now();
+    let mut timed_out = false;
+    let status = loop {
+        match child.try_wait().map_err(|e| format!("Cannot wait for process: {e}"))? {
+            Some(status) => break status,
+            None if started.elapsed() >= timeout => {
+                timed_out = true;
+                let _ = child.kill();
+                break child.wait().map_err(|e| format!("Cannot stop timed-out process: {e}"))?;
+            }
+            None => thread::sleep(Duration::from_millis(20)),
+        }
+    };
+
+    // The child has exited; reader threads finish once the pipe reaches EOF.
+    thread::sleep(Duration::from_millis(10));
+    let out = stdout.lock().map_err(|_| "stdout capture lock failed".to_string())?;
+    let err = stderr.lock().map_err(|_| "stderr capture lock failed".to_string())?;
+    Ok((
+        status,
+        String::from_utf8_lossy(&out.bytes).into_owned(),
+        String::from_utf8_lossy(&err.bytes).into_owned(),
+        timed_out,
+        out.truncated || err.truncated,
+    ))
+}
+
+fn start(program: &str, args: &[String], cwd: &Path) -> Result<Child, String> {
+    Command::new(program)
+        .args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Не удалось запустить {program}: {e}"))
+}
+
+fn run_command(program: &str, args: &[String], cwd: &Path, timeout: Duration) -> Result<(i32, String, String, bool, bool), String> {
+    let mut child = start(program, args, cwd)?;
+    let (status, stdout, stderr, timed_out, truncated) = collect_output(&mut child, timeout)?;
+    Ok((status.code().unwrap_or(-1), stdout, stderr, timed_out, truncated))
+}
+
+fn compile(source: &Path, output: &Path, cwd: &Path, cpp: bool) -> Result<(i32, String, String, bool, bool), String> {
+    let source_arg = source.to_string_lossy().into_owned();
+    let output_arg = output.to_string_lossy().into_owned();
+    let candidates: &[&str] = if cfg!(windows) {
+        if cpp { &["clang++", "g++", "cl"] } else { &["clang", "gcc", "cl"] }
+    } else if cpp {
+        &["clang++", "g++"]
+    } else {
+        &["clang", "gcc"]
+    };
+
+    let mut last_error = String::new();
+    for compiler in candidates {
+        let args = if *compiler == "cl" {
+            let mut a = vec!["/nologo".to_string()];
+            if cpp { a.push("/std:c++20".to_string()); }
+            a.push(source_arg.clone());
+            a.push(format!("/Fe:{output_arg}"));
+            a
+        } else {
+            let standard = if cpp { "-std=c++20" } else { "-std=c11" };
+            vec![standard.into(), "-O0".into(), source_arg.clone(), "-o".into(), output_arg.clone()]
+        };
+
+        match run_command(compiler, &args, cwd, COMPILE_TIMEOUT) {
+            Ok(result) => return Ok(result),
+            Err(error) => {
+                last_error = error;
+                if !last_error.contains("не удалось запустить") && !last_error.contains("Не удалось запустить") {
+                    return Err(last_error);
+                }
+            }
+        }
+    }
+    Err(if last_error.is_empty() {
+        "Компилятор не найден. Установите MSVC Build Tools, LLVM/Clang или MinGW-w64 и добавьте его в PATH.".into()
+    } else {
+        format!("{last_error}. Установите MSVC Build Tools, LLVM/Clang или MinGW-w64 и добавьте его в PATH.")
+    })
+}
+
+fn result(stage: &str, code: Option<i32>, stdout: String, stderr: String, elapsed: Instant, timed_out: bool, truncated: bool) -> RunResult {
+    RunResult {
+        exit_code: code,
+        stdout,
+        stderr,
+        duration_ms: elapsed.elapsed().as_millis(),
+        timed_out,
+        output_truncated: truncated,
+        stage: stage.into(),
+    }
+}
+
+pub fn run_source(path: String, source: String) -> Result<RunResult, String> {
+    if source.len() > MAX_SOURCE_BYTES {
+        return Err("Файл слишком большой для альфа-запуска (лимит 1 МБ).".into());
+    }
+
+    let extension = Path::new(&path)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    if !matches!(extension.as_str(), "py" | "c" | "cpp" | "cc" | "cxx") {
+        return Err("Нативный запуск альфа-версии поддерживает Python, C и C++. JavaScript выполняется во встроенном Worker, HTML — в предпросмотре.".into());
+    }
+
+    let started = Instant::now();
+    let root = std::env::temp_dir().join("ExCodes").join("alpha-runs");
+    fs::create_dir_all(&root).map_err(|e| format!("Не удалось создать временную папку: {e}"))?;
+    let run_dir: PathBuf = root.join(format!("run-{}-{}", std::process::id(), unique_suffix()));
+    fs::create_dir(&run_dir).map_err(|e| format!("Не удалось подготовить папку запуска: {e}"))?;
+
+    let file_name = format!("main.{extension}");
+    let source_file = run_dir.join(&file_name);
+    let output_file = run_dir.join(if cfg!(windows) { "program.exe" } else { "program" });
+
+    let outcome = (|| {
+        fs::write(&source_file, source.as_bytes()).map_err(|e| format!("Не удалось сохранить временный исходный файл: {e}"))?;
+
+        if extension == "py" {
+            let args = vec!["-3".to_string(), file_name.clone()];
+            let python = match run_command("py", &args, &run_dir, RUN_TIMEOUT) {
+                Ok(value) => value,
+                Err(_) => run_command("python", &[file_name.clone()], &run_dir, RUN_TIMEOUT)?,
+            };
+            let (code, stdout, stderr, timed_out, truncated) = python;
+            return Ok(result("run", Some(code), stdout, stderr, started, timed_out, truncated));
+        }
+
+        let cpp = matches!(extension.as_str(), "cpp" | "cc" | "cxx");
+        let (compile_code, compile_out, compile_err, compile_timeout, compile_truncated) =
+            compile(&source_file, &output_file, &run_dir, cpp)?;
+        if compile_timeout || compile_code != 0 {
+            return Ok(result("compile", Some(compile_code), compile_out, compile_err, started, compile_timeout, compile_truncated));
+        }
+
+        let executable = if cfg!(windows) { output_file } else { output_file };
+        let (code, stdout, stderr, timed_out, truncated) =
+            run_command(executable.to_string_lossy().as_ref(), &[], &run_dir, RUN_TIMEOUT)?;
+        Ok(result("run", Some(code), format!("{compile_out}{stdout}"), format!("{compile_err}{stderr}"), started, timed_out, compile_truncated || truncated))
+    })();
+
+    let _ = fs::remove_dir_all(&run_dir);
+    outcome
+}
+
+fn unique_suffix() -> u128 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    ((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()) << 16)
+        ^ NEXT.fetch_add(1, Ordering::Relaxed) as u128
+}
