@@ -629,6 +629,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 </button>
 <span class="ver">ALPHA 0.1</span>
 <div class="sp"></div>
+<button class="tb p" id="aiHubBtn" title="ExCodes AI Hub"><span class="lbl">AI Hub</span></button>
 <button class="tb" id="runtimeBtn" title="Менеджер языков"><span class="lbl">Языки</span></button>
 <button class="tb g" id="runBtn" title="Запуск в Sandbox (Ctrl+Enter)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Запуск</span></button>
 <button class="tb p" id="testBtn" title="Прогнать тесты (Ctrl+T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span class="lbl">Тесты</span></button>
@@ -1100,6 +1101,75 @@ async function openRuntimeManager(){
   await refresh();
 }
 $('#runtimeBtn').onclick=openRuntimeManager;
+
+var AI_HUB_MODELS=[
+ {id:'qwen3.5:0.8b',name:'Qwen 3.5 · 0.8B',params:0.8,kind:'Лёгкая модель',ctx:8192},
+ {id:'qwen3.5:2b',name:'Qwen 3.5 · 2B',params:2,kind:'Быстрые повседневные задачи',ctx:16384},
+ {id:'qwen3.5:4b',name:'Qwen 3.5 · 4B',params:4,kind:'Баланс скорости и качества',ctx:32768},
+ {id:'qwen3.5:9b',name:'Qwen 3.5 · 9B',params:9,kind:'Сложные задачи программирования',ctx:32768},
+ {id:'qwen3.5:27b',name:'Qwen 3.5 · 27B',params:27,kind:'Большие проекты и анализ',ctx:32768},
+ {id:'qwen3-coder:30b',name:'Qwen 3 Coder · 30B',params:30,kind:'Специализированная модель для кода',ctx:32768}
+];
+function aiModelEstimate(m){return {weights:Math.ceil(m.params*.62*10)/10,minimum:Math.ceil((m.params*.62+2.5)*10)/10,recommended:Math.ceil((m.params*.62*1.35+4)*10)/10};}
+async function openAiHub(){
+ var invoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
+ modal('<h3>ExCodes AI Hub</h3><p class="cs">Сначала проверим компьютер. Диагностика локальная: данные об оборудовании не отправляются в облако.</p><div id="aiHubStatus" class="panel" style="padding:14px;margin:10px 0">Сканирование системы…</div><div id="aiHubModels" class="stack"></div><div class="mf"><button class="mb" id="aiHubRescan">Повторить проверку</button><button class="mb" id="aiHubClose">Закрыть</button></div>',function(){
+  $('#aiHubClose').onclick=function(){if(mC)mC();};
+ });
+ async function scan(){
+  $('#aiHubStatus').textContent='Сканирование системы…';
+  $('#aiHubModels').innerHTML='';
+  try{
+   var hw,diag;
+   if(invoke){var pair=await Promise.all([invoke('hardware_probe'),invoke('ai_diagnostics')]);hw=pair[0];diag=pair[1];}
+   else{
+    var ram=navigator.deviceMemory?Math.round(navigator.deviceMemory*1024):0;
+    hw={architecture:navigator.userAgentData&&navigator.userAgentData.architecture||'browser',ram_total_mb:ram,ram_available_mb:0,disk_available_mb:0,gpu_vram_known:false,gpu_vram_available_mb:0};
+    diag={cpu_model:'Браузер не раскрывает модель CPU',logical_cores:navigator.hardwareConcurrency||0,memory_bandwidth_gbps:null,bandwidth_method:'Браузер не предоставляет точное измерение пропускной способности RAM',gpu_name:null,gpu_vram_total_mb:null,gpu_vram_free_mb:null,gpu_detection:'VRAM недоступна для достоверного чтения из браузера'};
+   }
+   renderAiHub(hw,diag);
+  }catch(e){$('#aiHubStatus').innerHTML='<div class="note e">'+esc(String(e))+'</div>';}
+ }
+ function renderAiHub(hw,d){
+  var ram=Number(hw.ram_available_mb||0)/1024,total=Number(hw.ram_total_mb||0)/1024;
+  var vram=d.gpu_vram_free_mb==null?null:Number(d.gpu_vram_free_mb)/1024;
+  var bw=d.memory_bandwidth_gbps;
+  $('#aiHubStatus').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+
+   '<div><div class="cs">Процессор</div><b>'+esc(d.cpu_model)+'</b><div class="cs">'+d.logical_cores+' логических потоков</div></div>'+
+   '<div><div class="cs">ОЗУ</div><b>'+total.toFixed(1)+' ГБ всего</b><div class="cs">'+(ram?ram.toFixed(1)+' ГБ доступно':'Свободная память не раскрывается')+'</div></div>'+
+   '<div><div class="cs">Пропускная способность</div><b>'+(bw==null?'Не измерена':bw.toFixed(1)+' GB/s')+'</b><div class="cs">'+esc(d.bandwidth_method||'')+'</div></div>'+
+   '<div><div class="cs">GPU / VRAM</div><b>'+esc(d.gpu_name||'Не определена')+'</b><div class="cs">'+(vram==null?esc(d.gpu_detection):vram.toFixed(1)+' ГБ свободно · '+Number(d.gpu_vram_total_mb/1024).toFixed(1)+' ГБ всего')+'</div></div>'+
+   '</div><div class="cs" style="margin-top:10px">Диск: '+(hw.disk_available_mb?(hw.disk_available_mb/1024).toFixed(1)+' ГБ свободно':'неизвестно')+' · Архитектура: '+esc(hw.architecture)+' </div>';
+  var available=ram||total*.65;
+  var ranked=AI_HUB_MODELS.map(function(m){
+   var e=aiModelEstimate(m),fits=available>=e.minimum,good=available>=e.recommended;
+   var gpuFit=vram==null?null:(vram>=e.weights+1.5);
+   var score=(fits?50:0)+(good?25:0)+(gpuFit===true?20:gpuFit===null?0:-15)+(bw?Math.min(5,bw/10):0);
+   return {m:m,e:e,fits:fits,good:good,gpuFit:gpuFit,score:score};
+  }).sort(function(a,b){return b.score-a.score;});
+  var localNames=[];
+  var base=$('#burl')?$('#burl').value:'http://127.0.0.1:11434';
+  fetch(base.replace(/\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)}).then(function(r){if(!r.ok)throw Error('offline');return r.json();}).then(function(j){
+   localNames=(j.models||[]).map(function(x){return x.name;});
+   paintModels();
+  }).catch(function(){paintModels();});
+  function paintModels(){
+   $('#aiHubModels').innerHTML='<h4 style="margin:12px 0 6px">Рекомендации моделей</h4><div class="cs">Оценка памяти приблизительная для Q4-подобного квантования; фактический размер и требования зависят от тега, runtime и контекста. Совместимость с неизвестной VRAM не считается подтверждённой.</div>'+
+   ranked.map(function(x,i){
+    var local=localNames.some(function(n){return n===x.m.id||n.indexOf(x.m.id.split(':')[0]+':')===0;});
+    var state=local?'Уже установлена':(x.fits?(x.good?'Подходит':'Запустится с ограничениями'):'ОЗУ может быть недостаточно');
+    var badge=local?'ok':(x.fits?'ok':'warn');
+    return '<div class="panel" style="padding:12px;margin:8px 0"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><b>'+esc(x.m.name)+'</b><div class="cs">'+esc(x.m.kind)+' · контекст до '+x.m.ctx.toLocaleString('ru-RU')+'</div></div><span class="lv '+badge+'">'+state+'</span></div><div class="cs" style="margin-top:7px">Оценка весов: ~'+x.e.weights+' ГБ · минимум с запасом: ~'+x.e.minimum+' ГБ · рекомендуется: ~'+x.e.recommended+' ГБ</div><div class="cs">VRAM: '+(x.gpuFit===null?'неизвестно':x.gpuFit?'может поместиться с учётом резерва':'полная GPU-загрузка маловероятна')+'</div><div style="display:flex;gap:8px;margin-top:9px"><button class="mb '+(i===0?'ok':'')+'" data-ai-model="'+esc(x.m.id)+'" '+(local?'disabled':'')+'>'+(local?'Установлена':'Команда установки')+'</button><button class="mb" data-ai-copy="'+esc(x.m.id)+'">Копировать pull</button></div></div>';
+   }).join('');
+   $('[data-ai-model]').forEach(function(b){b.onclick=function(){var id=b.dataset.aiModel;copy('ollama pull '+id).then(function(){toast('Команда установки скопирована','ok');});};});
+   $('[data-ai-copy]').forEach(function(b){b.onclick=function(){copy('ollama pull '+b.dataset.aiCopy).then(function(){toast('Команда скопирована','ok');});};});
+  }
+ }
+ $('#aiHubRescan').onclick=scan;
+ await scan();
+}
+$('#aiHubBtn').onclick=openAiHub;
+
 $('#modal').onclick=function(e){if(e.target===$('#modal')&&mC)mC();};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(mC)mC();closeDrawer();}});
 function closeDrawer(){$('#drawer').hidden=true;$('#scrim').hidden=true;}
