@@ -49,8 +49,8 @@ fn cpu_model() -> String {
 // throughput indicator, not a DIMM specification or a guaranteed LLM token rate.
 fn measure_copy_bandwidth() -> Option<f64> {
     const MIB: usize = 1024 * 1024;
-    const SIZE: usize = 32 * MIB;
-    const PASSES: usize = 8;
+    const SIZE: usize = 16 * MIB;
+    const PASSES: usize = 12;
     let source = vec![0x5a_u8; SIZE];
     let mut target = vec![0_u8; SIZE];
     let started = Instant::now();
@@ -69,22 +69,26 @@ fn nvidia_gpu() -> Option<(String, u64, u64)> {
         .args(["--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"])
         .output().ok()?;
     if !output.status.success() { return None; }
-    let line = first_line(&String::from_utf8_lossy(&output.stdout))?;
-    let mut fields = line.split(',').map(str::trim);
-    let name = fields.next()?.to_string();
-    let total = fields.next()?.parse::<u64>().ok()?;
-    let free = fields.next()?.parse::<u64>().ok()?;
-    Some((name, total, free))
+    String::from_utf8_lossy(&output.stdout).lines().filter_map(|line| {
+        let mut fields = line.split(',').map(str::trim);
+        let name = fields.next()?.to_string();
+        let total = fields.next()?.parse::<u64>().ok()?;
+        let free = fields.next()?.parse::<u64>().ok()?;
+        Some((name, total, free))
+    }).max_by_key(|(_, _, free)| *free)
 }
 
 fn amd_gpu() -> Option<(String, u64, u64)> {
     #[cfg(target_os = "linux")]
     {
-        let name = fs::read_to_string("/sys/class/drm/card0/device/product_name").ok()
-            .and_then(|v| first_line(&v)).unwrap_or_else(|| "AMD GPU".into());
-        let total = fs::read_to_string("/sys/class/drm/card0/device/mem_info_vram_total").ok()?.trim().parse::<u64>().ok()? / (1024 * 1024);
-        let free = fs::read_to_string("/sys/class/drm/card0/device/mem_info_vram_used").ok()?.trim().parse::<u64>().ok()?;
-        Some((name, total, total.saturating_sub(free / (1024 * 1024))))
+        (0..8).filter_map(|index| {
+            let base = format!("/sys/class/drm/card{index}/device");
+            let name = fs::read_to_string(format!("{base}/product_name")).ok()
+                .and_then(|v| first_line(&v)).unwrap_or_else(|| format!("AMD GPU {index}"));
+            let total = fs::read_to_string(format!("{base}/mem_info_vram_total")).ok()?.trim().parse::<u64>().ok()? / (1024 * 1024);
+            let used = fs::read_to_string(format!("{base}/mem_info_vram_used")).ok()?.trim().parse::<u64>().ok()?;
+            Some((name, total, total.saturating_sub(used / (1024 * 1024))))
+        }).max_by_key(|(_, _, free)| *free)
     }
     #[cfg(not(target_os = "linux"))]
     { None }
@@ -119,5 +123,21 @@ pub fn collect() -> AiDiagnostics {
         gpu_vram_free_mb,
         gpu_vendor,
         gpu_detection,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_copy_benchmark_returns_a_positive_measurement() {
+        let result = measure_copy_bandwidth();
+        assert!(result.is_some_and(|value| value.is_finite() && value > 0.0));
+    }
+
+    #[test]
+    fn logical_core_count_is_nonzero() {
+        assert!(std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1) > 0);
     }
 }
