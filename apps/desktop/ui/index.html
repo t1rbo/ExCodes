@@ -1161,8 +1161,8 @@ async function openAiHub(){
     var badge=local?'ok':(x.fits?'ok':'warn');
     return '<div class="panel" style="padding:12px;margin:8px 0"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><b>'+esc(x.m.name)+'</b><div class="cs">'+esc(x.m.kind)+' · контекст до '+x.m.ctx.toLocaleString('ru-RU')+'</div></div><span class="lv '+badge+'">'+state+'</span></div><div class="cs" style="margin-top:7px">Оценка весов: ~'+x.e.weights+' ГБ · минимум с запасом: ~'+x.e.minimum+' ГБ · рекомендуется: ~'+x.e.recommended+' ГБ</div><div class="cs">VRAM: '+(x.gpuFit===null?'неизвестно':x.gpuFit?'может поместиться с учётом резерва':'полная GPU-загрузка маловероятна')+'</div><div style="display:flex;gap:8px;margin-top:9px"><button class="mb '+(i===0?'ok':'')+'" data-ai-model="'+esc(x.m.id)+'" '+(local?'disabled':'')+'>'+(local?'Установлена':'Команда установки')+'</button><button class="mb" data-ai-copy="'+esc(x.m.id)+'">Копировать pull</button></div></div>';
    }).join('');
-   $($('[data-ai-model]').forEach(function(b){b.onclick=function(){var id=b.dataset.aiModel;copy('ollama pull '+id).then(function(){toast('Команда установки скопирована','ok');});};});
-   $($('[data-ai-copy]').forEach(function(b){b.onclick=function(){copy('ollama pull '+b.dataset.aiCopy).then(function(){toast('Команда скопирована','ok');});};});
+   $('[data-ai-model]').forEach(function(b){b.onclick=function(){var id=b.dataset.aiModel;copy('ollama pull '+id).then(function(){toast('Команда установки скопирована','ok');});};});
+   $('[data-ai-copy]').forEach(function(b){b.onclick=function(){copy('ollama pull '+b.dataset.aiCopy).then(function(){toast('Команда скопирована','ok');});};});
   }
  }
  $('#aiHubRescan').onclick=scan;
