@@ -1,51 +1,64 @@
-# ExCodes Desktop
+# ExCodes Desktop — Windows Alpha 0.1
 
 ## Stack
-- Tauri 2 desktop shell (Rust).
-- Existing ExCodes HTML/CSS/JavaScript interface, with a desktop-only native diagnostics panel.
-- ExCodes Core native library in portable C11, compiled into the Tauri application by the Rust build script.
+- Tauri 2 + Rust: Windows desktop shell and native process supervision.
+- Existing ExCodes HTML/CSS/JavaScript interface.
+- ExCodes Core: C++20 lifecycle/API plus C11 system and language modules.
+- A narrow Rust FFI boundary connects the desktop shell to the native Core.
 
-Rust provides the desktop shell and platform integration. The application engine remains a separate C11 library with a narrow FFI boundary.
+The first public alpha target is Windows x64. Linux and macOS installer builds are intentionally paused until the Windows version has been tested.
 
 ## Prerequisites
 Install:
 - Rust stable toolchain.
-- Node.js LTS and npm.
-- A native C compiler and the platform dependencies required by Tauri 2.
-- On Linux, install the WebKitGTK 4.1, GTK/AppIndicator, OpenSSL, librsvg and X11 development packages required by Tauri.
+- Node.js 22+ and npm.
+- Visual Studio Build Tools with the C++ workload, or LLVM/Clang or MinGW-w64.
+- Python 3 for running Python files (the Python Launcher `py -3` is preferred; `python` is the fallback).
 
-CMake 3.20+ is used for standalone Core development and tests; the desktop build compiles the C Core directly through the `cc` crate.
+C and C++ execution requires an available compiler in `PATH`. The app does not silently download or install language runtimes.
 
 ## Run in development
 From this directory:
 
-```sh
+```powershell
 npm install
 npm run dev
 ```
 
-The desktop build script compiles `core/src/core.c`, `core/src/ai.c` and
-`core/src/ai_hardware.c` into the application. The UI's **ПК** button opens
-the native diagnostics panel and calls two Tauri commands:
-- `core_status` — reports the initialized Core name and version.
-- `hardware_probe` — reads CPU architecture, RAM and free storage for the
-  application's data directory.
+## Build the Windows installer
 
-GPU VRAM remains explicitly unknown until a GPU adapter is implemented.
-
-## Build installers
-
-```sh
-npm run build
+```powershell
+npm run build -- --bundles nsis
 ```
 
-The desktop CI workflow runs `cargo check` on Windows, Linux and macOS.
-A successful check validates compilation, not a complete installer or
-successful launch on every target device.
+The installer is produced by Tauri in the `src-tauri/target/release/bundle/nsis` directory.
+
+## Current native features
+- `core_status`: reports native Core name and version.
+- `hardware_probe`: reads CPU architecture, RAM and free storage for the application's data directory.
+- `language_catalog`: returns the built-in language metadata registry.
+- `run_native`: writes the active source file into a unique temporary directory and launches it as a separate child process.
+
+Native execution currently supports:
+- Python: `.py`
+- C: `.c`
+- C++: `.cpp`, `.cc`, `.cxx`
+
+JavaScript still runs in the existing Web Worker; HTML uses the built-in preview. Other languages currently receive static analysis only.
+
+## Process limits in this alpha
+- Source file limit: 1 MiB.
+- Compile timeout: 30 seconds.
+- Program timeout: 12 seconds.
+- Captured output: up to 256 KiB combined across stdout and stderr.
+- Standard input is closed; the process starts in a temporary working directory.
+- On Windows, timeout cleanup attempts to terminate the process tree.
+
+These are guardrails, **not a security sandbox**. Child programs run with the current Windows user's permissions and may access files, devices and network resources allowed to that account. Do not run untrusted code. OS-level memory limits, restricted filesystem/network access, interactive terminal input, cancellation UI and project-folder execution are future work.
 
 ## Current limitations
-- Native project-folder open/save and a disk-backed workspace are not yet connected; the existing editor's project data remains browser-style local state.
+- The existing editor's workspace is still browser-style local state; native project-folder open/save is not yet connected.
+- Python and compiler runtimes must be installed separately by the user.
 - GPU/VRAM discovery, local AI runtime management and model inference are not implemented.
-- Native language execution, process supervision, cancellation and sandboxing are not implemented.
-- The desktop frontend is currently a snapshot of the ExCodes UI. Keep root `index.html` and the original logo unchanged; synchronize the snapshot deliberately when the browser UI changes.
-- Beta builds may contain bugs. Back up important projects before testing.
+- The frontend is a snapshot of the browser ExCodes UI. Keep the root browser edition and original ExCodes logo unchanged; synchronize the desktop snapshot deliberately.
+- Alpha builds are experimental. Back up important projects before testing.
