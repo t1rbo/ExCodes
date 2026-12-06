@@ -63,7 +63,7 @@ button{cursor:pointer}
 #top{position:relative;z-index:30;height:var(--top);flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 12px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--bd)}
 .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:-.4px;background:none;border:none;padding:4px 6px;border-radius:10px}
 .logo:hover{background:var(--sf)}
-.logo svg{width:27px;height:27px}
+.logo img{display:block;width:142px;height:auto;max-height:34px;object-fit:contain}
 .logo .dot{color:var(--pr)}
 .ver{font-size:9.5px;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:linear-gradient(120deg,var(--ps),color-mix(in srgb,var(--cy) 14%,var(--bg)));color:var(--pd);border:1px solid var(--pb)}
 .sp{flex:1}
@@ -462,7 +462,7 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 }
 @media(max-width:640px){
 :root{--rail:46px;--dock:54px}
-.logo span,.ver{display:none}
+.logo img{width:112px}.ver{display:none}
 .tb .lbl{display:none}
 .tb{padding:0 9px}
 .rl{width:34px;height:34px}
@@ -478,7 +478,7 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 :root{--h:255;--st:76%;--row:38px;--rail:60px;--side:258px;--agent:330px}
 #top{height:60px;padding:0 16px;gap:10px;background:color-mix(in srgb,var(--bg) 92%,transparent);box-shadow:0 1px 0 var(--bd)}
 .logo{gap:10px;font-size:18px;letter-spacing:-.55px}
-.logo svg{width:30px;height:30px}
+.logo img{display:block;width:142px;height:auto;max-height:34px;object-fit:contain}
 #rail{padding-top:12px;gap:7px;background:var(--sf)}
 .rl{width:42px;height:42px;border-radius:13px}
 #side{background:var(--sf)}
@@ -511,8 +511,7 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 <div id="fx"><i></i><i></i><i></i><i></i><div class="gd"></div><div class="gr"></div></div>
 <header id="top">
 <button class="logo" id="logoBtn" title="Обзор">
-<svg viewBox="0 0 64 64"><polygon points="32,4 58.6,23.3 48.5,54.7 15.5,54.7 5.4,23.3" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" style="color:var(--pr)"/><text x="32" y="45" text-anchor="middle" font-size="33" font-weight="800" fill="currentColor" transform="rotate(-12 32 32)">E</text></svg>
-<span>ExCodes<i class="dot">.</i></span>
+<img src="assets/branding/excodes-logo-original.png" alt="ExCodes">
 </button>
 <span class="ver">ALPHA 0.3</span>
 <div class="sp"></div>
