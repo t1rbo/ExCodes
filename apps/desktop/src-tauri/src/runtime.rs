@@ -82,10 +82,13 @@ fn package_for(id: &str) -> Result<(&'static str, Vec<&'static str>), String> {
     }
     #[cfg(target_os = "linux")]
     {
+        if id == "javascript" || id == "typescript" {
+            return Ok(("apt-get", vec!["install", "-y", "nodejs", "npm"]));
+        }
         let package = match id {
             "python" => "python3", "c" | "cpp" => "build-essential",
-            "javascript" | "typescript" => "nodejs", "java" => "default-jdk",
-            "csharp" => "dotnet-sdk-8.0", "go" => "golang-go", "rust" => "rustc",
+            "java" => "default-jdk", "csharp" => "dotnet-sdk-8.0",
+            "go" => "golang-go", "rust" => "rustc",
             _ => return Err("Неизвестный пакет".into()),
         };
         return Ok(("apt-get", vec!["install", "-y", package]));
