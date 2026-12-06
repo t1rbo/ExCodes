@@ -3,6 +3,17 @@
   "use strict";
 
   var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+
+  // Native execution bridge. The Rust host starts a bounded child process; it
+  // does not execute user source inside the IDE process.
+  window.ExCodesDesktop = {
+    runSource: function (path, source) {
+      if (typeof invoke !== "function") {
+        return Promise.reject(new Error("Нативный запуск доступен только в приложении ExCodes для Windows."));
+      }
+      return invoke("run_native", { path: path, source: source });
+    }
+  };
   var header = document.getElementById("top");
   if (!header || document.getElementById("exNativeBtn")) return;
 
