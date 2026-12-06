@@ -2008,7 +2008,7 @@ $('#sandCol').onclick=function(){$('#sand').classList.toggle('col');snd('tick');
 $('#bconnect').onclick=function(){S.cfg.base=$('#burl').value.trim()||'http://127.0.0.1:11434';connect(false);saveSoon();};
 $('#burl').onchange=function(e){S.cfg.base=e.target.value.trim();saveSoon();};
 $('#recon').onchange=function(e){S.cfg.recon=e.target.checked;setRecon();saveSoon();};
-$('#cpCors').onclick=function(){copy('$env:OLLAMA_ORIGINS="*"; ollama serve').then(function(ok){snd(ok?'ok':'err');toast(ok?'Команда CORS скопирована':'Скопируй вручную',ok?'ok':'err');});};
+$('#cpCors').onclick=function(){copy('$env:OLLAMA_ORIGINS="https://t1rbo.github.io,http://localhost:5173,http://127.0.0.1:5173,tauri://localhost,http://tauri.localhost"; ollama serve').then(function(ok){snd(ok?'ok':'err');toast(ok?'Команда CORS скопирована':'Скопируй вручную',ok?'ok':'err');});};
 $('#pullModel').onclick=function(){copy('ollama pull qwen2.5-coder:1.5b').then(function(ok){snd(ok?'ok':'err');toast(ok?'Команда pull скопирована':'Скопируй вручную',ok?'ok':'err');});};
 $('#model').onchange=function(e){S.cfg.model=e.target.value;updateOllamaUI();saveSoon();};
 $('#temp').oninput=function(e){S.cfg.temp=parseFloat(e.target.value);$('#tv').textContent=S.cfg.temp.toFixed(2);saveSoon();};
