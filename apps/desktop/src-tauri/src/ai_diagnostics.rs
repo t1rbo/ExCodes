@@ -84,7 +84,7 @@ fn amd_gpu() -> Option<(String, u64, u64)> {
             .and_then(|v| first_line(&v)).unwrap_or_else(|| "AMD GPU".into());
         let total = fs::read_to_string("/sys/class/drm/card0/device/mem_info_vram_total").ok()?.trim().parse::<u64>().ok()? / (1024 * 1024);
         let free = fs::read_to_string("/sys/class/drm/card0/device/mem_info_vram_used").ok()?.trim().parse::<u64>().ok()?;
-        return Some((name, total, total.saturating_sub(free / (1024 * 1024))));
+        Some((name, total, total.saturating_sub(free / (1024 * 1024))))
     }
     #[cfg(not(target_os = "linux"))]
     { None }
@@ -99,8 +99,11 @@ pub fn collect() -> AiDiagnostics {
         None => {
             #[cfg(target_os = "macos")]
             {
-                let name = command_output("system_profiler", &["SPDisplaysDataType"]);
-                (name, None, None, None, "Apple Silicon может использовать общую память; отдельная свободная VRAM не измерена".to_string())
+                let details = Command::new("system_profiler").args(["SPDisplaysDataType"]).output().ok()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+                let name = details.lines().find(|line| line.trim_start().starts_with("Chipset Model:"))
+                    .and_then(|line| line.split_once(':')).map(|(_, value)| value.trim().to_string());
+                (name, None, None, Some("Apple GPU".to_string()), "Apple Silicon использует unified memory; отдельная свободная VRAM не измеряется".to_string())
             }
             #[cfg(not(target_os = "macos"))]
             (None, None, None, None, "Совместимый адаптер VRAM не найден; неизвестно не означает 0 МБ".to_string())
