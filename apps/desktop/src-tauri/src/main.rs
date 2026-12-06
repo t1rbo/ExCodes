@@ -7,6 +7,7 @@ use tauri::Manager;
 
 mod process;
 mod runtime;
+mod ai_diagnostics;
 
 #[repr(C)]
 struct CoreInfo {
@@ -156,6 +157,11 @@ fn run_native(path: String, source: String) -> Result<process::RunResult, String
 }
 
 #[tauri::command]
+fn ai_diagnostics() -> ai_diagnostics::AiDiagnostics {
+    ai_diagnostics::collect()
+}
+
+#[tauri::command]
 fn runtime_catalog() -> Vec<runtime::RuntimeInfo> {
     runtime::catalog()
 }
@@ -181,6 +187,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             core_status,
             hardware_probe,
+            ai_diagnostics,
             language_catalog,
             run_native,
             runtime_catalog,
