@@ -178,8 +178,8 @@ pub fn run_source(path: String, source: String) -> Result<RunResult, String> {
         .unwrap_or("")
         .to_ascii_lowercase();
 
-    if !matches!(extension.as_str(), "py" | "c" | "cpp" | "cc" | "cxx") {
-        return Err("Нативный запуск альфа-версии поддерживает Python, C и C++. JavaScript выполняется во встроенном Worker, HTML — в предпросмотре.".into());
+    if !matches!(extension.as_str(), "py" | "c" | "cpp" | "cc" | "cxx" | "js" | "mjs" | "ts" | "go" | "rs" | "java" | "cs") {
+        return Err("Для этого расширения пока нет runtime-адаптера ExCodes.".into());
     }
 
     let started = Instant::now();
@@ -188,7 +188,7 @@ pub fn run_source(path: String, source: String) -> Result<RunResult, String> {
     let run_dir: PathBuf = root.join(format!("run-{}-{}", std::process::id(), unique_suffix()));
     fs::create_dir(&run_dir).map_err(|e| format!("Не удалось подготовить папку запуска: {e}"))?;
 
-    let file_name = format!("main.{extension}");
+    let file_name = if extension == "java" { "Main.java".to_string() } else if extension == "cs" { "Program.cs".to_string() } else { format!("main.{extension}") };
     let source_file = run_dir.join(&file_name);
     let output_file = run_dir.join(if cfg!(windows) { "program.exe" } else { "program" });
 
@@ -196,13 +196,67 @@ pub fn run_source(path: String, source: String) -> Result<RunResult, String> {
         fs::write(&source_file, source.as_bytes()).map_err(|e| format!("Не удалось сохранить временный исходный файл: {e}"))?;
 
         if extension == "py" {
-            let args = vec!["-3".to_string(), file_name.clone()];
-            let python = match run_command("py", &args, &run_dir, RUN_TIMEOUT) {
-                Ok(value) => value,
-                Err(_) => run_command("python", &[file_name.clone()], &run_dir, RUN_TIMEOUT)?,
-            };
+            #[cfg(windows)]
+            let python = run_command("py", &["-3".to_string(), file_name.clone()], &run_dir, RUN_TIMEOUT)
+                .or_else(|_| run_command("python", &[file_name.clone()], &run_dir, RUN_TIMEOUT))?;
+            #[cfg(not(windows))]
+            let python = run_command("python3", &[file_name.clone()], &run_dir, RUN_TIMEOUT)
+                .or_else(|_| run_command("python", &[file_name.clone()], &run_dir, RUN_TIMEOUT))?;
             let (code, stdout, stderr, timed_out, truncated) = python;
             return Ok(result("run", Some(code), stdout, stderr, started, timed_out, truncated));
+        }
+
+        if matches!(extension.as_str(), "js" | "mjs") {
+            let (code, stdout, stderr, timed_out, truncated) =
+                run_command("node", &[file_name.clone()], &run_dir, RUN_TIMEOUT)?;
+            return Ok(result("run", Some(code), stdout, stderr, started, timed_out, truncated));
+        }
+
+        if extension == "ts" {
+            let build_dir = run_dir.join("build");
+            fs::create_dir_all(&build_dir).map_err(|e| format!("Не удалось создать каталог TypeScript: {e}"))?;
+            let (cc, co, ce, ct, ctr) = run_command("tsc", &[
+                "--target".into(), "ES2020".into(), "--module".into(), "commonjs".into(),
+                "--outDir".into(), build_dir.to_string_lossy().into_owned(), file_name.clone()
+            ], &run_dir, COMPILE_TIMEOUT)?;
+            if ct || cc != 0 { return Ok(result("compile", Some(cc), co, ce, started, ct, ctr)); }
+            let (code, stdout, stderr, timed_out, truncated) = run_command("node", &[build_dir.join("main.js").to_string_lossy().into_owned()], &run_dir, RUN_TIMEOUT)?;
+            return Ok(result("run", Some(code), format!("{co}{stdout}"), format!("{ce}{stderr}"), started, timed_out, ctr || truncated));
+        }
+
+        if extension == "go" {
+            let (code, stdout, stderr, timed_out, truncated) =
+                run_command("go", &["run".into(), file_name.clone()], &run_dir, COMPILE_TIMEOUT)?;
+            return Ok(result("run", Some(code), stdout, stderr, started, timed_out, truncated));
+        }
+
+        if extension == "rs" {
+            let (cc, co, ce, ct, ctr) = run_command("rustc", &[
+                file_name.clone(), "-o".into(), output_file.to_string_lossy().into_owned()
+            ], &run_dir, COMPILE_TIMEOUT)?;
+            if ct || cc != 0 { return Ok(result("compile", Some(cc), co, ce, started, ct, ctr)); }
+            let (code, stdout, stderr, timed_out, truncated) = run_command(output_file.to_string_lossy().as_ref(), &[], &run_dir, RUN_TIMEOUT)?;
+            return Ok(result("run", Some(code), format!("{co}{stdout}"), format!("{ce}{stderr}"), started, timed_out, ctr || truncated));
+        }
+
+        if extension == "java" {
+            let (cc, co, ce, ct, ctr) = run_command("javac", &[file_name.clone()], &run_dir, COMPILE_TIMEOUT)?;
+            if ct || cc != 0 { return Ok(result("compile", Some(cc), co, ce, started, ct, ctr)); }
+            let (code, stdout, stderr, timed_out, truncated) = run_command("java", &["-cp".into(), run_dir.to_string_lossy().into_owned(), "Main".into()], &run_dir, RUN_TIMEOUT)?;
+            return Ok(result("run", Some(code), format!("{co}{stdout}"), format!("{ce}{stderr}"), started, timed_out, ctr || truncated));
+        }
+
+        if extension == "cs" {
+            let project = run_dir.join("project");
+            let (nc, no, ne, nt, ntr) = run_command("dotnet", &[
+                "new".into(), "console".into(), "--output".into(), project.to_string_lossy().into_owned(), "--force".into()
+            ], &run_dir, COMPILE_TIMEOUT)?;
+            if nt || nc != 0 { return Ok(result("prepare", Some(nc), no, ne, started, nt, ntr)); }
+            fs::write(project.join("Program.cs"), source.as_bytes()).map_err(|e| format!("Не удалось записать C# файл: {e}"))?;
+            let (code, stdout, stderr, timed_out, truncated) = run_command("dotnet", &[
+                "run".into(), "--project".into(), project.to_string_lossy().into_owned(), "--no-launch-profile".into()
+            ], &run_dir, COMPILE_TIMEOUT)?;
+            return Ok(result("run", Some(code), format!("{no}{stdout}"), format!("{ne}{stderr}"), started, timed_out, ntr || truncated));
         }
 
         let cpp = matches!(extension.as_str(), "cpp" | "cc" | "cxx");
