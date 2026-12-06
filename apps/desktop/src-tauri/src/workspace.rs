@@ -201,7 +201,7 @@ pub fn workspace_list_directory(path: Option<String>, state: State<'_, Workspace
         let relative = full.strip_prefix(&root).map_err(|_| "Путь вышел за пределы workspace".to_string())?;
         entries.push(WorkspaceEntry {
             name: item.file_name().to_string_lossy().into_owned(),
-            path: relative.to_string_lossy().replace('\\\\', "/"),
+            path: relative.to_string_lossy().replace('\\', "/"),
             kind: if file_type.is_dir() { "dir" } else if file_type.is_file() { "file" } else { "other" }.to_string(),
             size: if file_type.is_file() { metadata.len() } else { 0 },
         });
