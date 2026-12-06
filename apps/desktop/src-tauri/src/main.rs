@@ -5,6 +5,8 @@ use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 use tauri::Manager;
 
+mod process;
+
 #[repr(C)]
 struct CoreInfo {
     version_major: u32,
@@ -147,6 +149,11 @@ fn hardware_probe(app: tauri::AppHandle) -> Result<HardwareInfo, String> {
     })
 }
 
+#[tauri::command]
+fn run_native(path: String, source: String) -> Result<process::RunResult, String> {
+    process::run_source(path, source)
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|_app| {
@@ -163,7 +170,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             core_status,
             hardware_probe,
-            language_catalog
+            language_catalog,
+            run_native
         ])
         .run(tauri::generate_context!())
         .expect("failed to run ExCodes Desktop");
