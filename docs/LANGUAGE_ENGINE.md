@@ -1,44 +1,46 @@
 # ExCodes Language Engine
 
-## First milestone: language metadata and file detection
+## Language registry and on-demand Tool Manager
 
-The first implementation adds a small, allocation-free C11 registry for nine languages:
+The portable C11 registry recognizes nine language toolchains: Python, C, C++, JavaScript, TypeScript, Java, C#, Go, and Rust. The Tauri desktop Tool Manager probes the host PATH, displays detected versions, and can request installation through the operating system package manager after the user explicitly clicks Install.
 
+Package sources are platform-native:
+- Windows: WinGet package IDs.
+- macOS: Homebrew formulae.
+- Linux: APT packages, with a graphical privilege prompt through pkexec.
+
+The manager never downloads or executes a shell script assembled from project text. Package installation is an explicit user action. Availability of a package depends on the configured OS package repositories; a failed package install is reported rather than silently treated as success.
+
+## Runtime adapters
+
+Desktop execution currently has adapters for:
 - Python
 - C and C++
-- JavaScript and TypeScript
-- Java and C#
-- Go and Rust
+- JavaScript and TypeScript (Node.js and tsc)
+- Java
+- C#
+- Go
+- Rust
 
-The registry exposes stable language IDs, display names, language identifiers, primary extensions, and case-insensitive file-path detection. It handles both slash styles in paths and returns `UNKNOWN` for unsupported or ambiguous filenames.
+Each adapter uses executable arguments rather than shell command strings, writes source into a unique temporary directory, applies a time limit, captures stdout/stderr separately, and caps captured output. C# uses the .NET SDK project runner; Java expects a public or package-private `Main` class. Multi-file projects and dependency resolution are still a later milestone.
 
-## What this milestone does not do
+## Web runtime
 
-This is deliberately a foundation, not a claim of full language intelligence. It does not yet parse source code, provide diagnostics, autocomplete, call compilers/interpreters, install runtimes, or provide LSP integration. A filename extension is only a detection hint; it is not proof that a file contains valid source code.
+The browser IDE has a separate browser-safe runtime manager:
+- JavaScript runs in a Web Worker.
+- TypeScript loads the compiler on demand and transpiles to browser JavaScript.
+- Python loads Pyodide/WebAssembly on demand.
+- C, C++, Java, C#, Go, and Rust are marked as Desktop/WASM-required; the browser cannot execute arbitrary host binaries.
 
-## Planned architecture
+The web build does not access local system compilers or install system packages. Browser runtimes are fetched from pinned CDN versions when the user requests them.
 
-1. **Registry and detection (this milestone):** stable language IDs and file metadata in portable C11.
-2. **Document model:** versioned text snapshots and incremental change ranges.
-3. **Diagnostics contract:** structured severity, code, message, and source ranges.
-4. **Language services:** LSP adapters or native analyzers per language.
-5. **Runtime adapters:** explicit executable discovery, argv-based invocation, working-directory control, cancellation, timeouts, and captured output.
-6. **Editor integration:** diagnostics, completion, hover, go-to-definition, and run/debug actions.
+## Safety and limitations
 
-## Safety and performance rules
+A child process is not a security sandbox. The timeout and output limits protect the application from some accidental runaway programs but do not isolate untrusted code from the user's account. Do not execute code from unknown sources. OS package managers may require elevation and may install dependencies outside the ExCodes application directory.
 
-- Never construct shell command strings from source paths or user input. Use executable paths and argument arrays.
-- A child process is not a security sandbox. Resource limits and OS-level isolation must be treated separately.
-- Keep registry queries allocation-free and deterministic.
-- Use incremental analysis and bounded caches when language services are added.
-- Do not report a language as executable until runtime detection, invocation, cancellation, diagnostics, and tests exist.
+## Future milestones
 
-## Build and test
-
-The registry is built into `excodes_core`. Run the normal CMake/CTest workflow:
-
-```sh
-cmake -S . -B build -DEXCODES_BUILD_TESTS=ON
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
-```
+1. Per-language multi-file project support and dependency manifests.
+2. Runtime checksum/signature verification and managed per-user toolchain downloads where official distribution metadata supports it.
+3. Language Server Protocol integrations, diagnostics, completion, and debugging.
+4. Dedicated WebAssembly toolchains for additional languages where licensing and browser support permit.
