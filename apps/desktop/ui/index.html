@@ -473,6 +473,38 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 #toasts{right:8px;left:8px;max-width:none}
 #gate{padding:24px 14px 40px}
 }
+
+/* ExCodes visual refresh — larger, reliable navigation targets */
+:root{--h:255;--st:76%;--row:38px;--rail:60px;--side:258px;--agent:330px}
+#top{height:60px;padding:0 16px;gap:10px;background:color-mix(in srgb,var(--bg) 92%,transparent);box-shadow:0 1px 0 var(--bd)}
+.logo{gap:10px;font-size:18px;letter-spacing:-.55px}
+.logo svg{width:30px;height:30px}
+#rail{padding-top:12px;gap:7px;background:var(--sf)}
+.rl{width:42px;height:42px;border-radius:13px}
+#side{background:var(--sf)}
+.ph{padding:11px 12px 9px}
+#tree{padding:10px 9px 18px}
+.tn{width:100%;min-height:38px;height:auto;padding-top:5px;padding-bottom:5px;gap:8px;margin:2px 0;border:1px solid transparent;border-radius:10px;transition:background .14s,border-color .14s,transform .14s}
+.tn:hover{background:var(--sf2);border-color:var(--bd)}
+.tn:active{transform:scale(.995)}
+.tn:focus-visible{outline:2px solid var(--pr);outline-offset:1px;background:var(--ps)}
+.tn.act{background:var(--ps);border-color:var(--pb);box-shadow:inset 3px 0 0 var(--pr)}
+.tn .tw{width:16px;height:16px}
+.tn .fi{width:17px;height:17px}
+.lb{font-size:12px;line-height:1.45;padding:4px 0;min-width:0}
+.sz{font-size:10px;padding:0 3px}
+.ta{gap:3px}
+.ta button{width:28px;height:28px;border-radius:8px}
+.tn:hover .ta,.tn:focus-within .ta{display:flex}
+.kids{margin-left:14px;padding-left:6px;border-left:1px solid var(--bd2)}
+.ph,.sfoot{background:color-mix(in srgb,var(--sf) 92%,transparent)}
+.tb{min-height:35px;border-radius:11px}
+.tb.big{min-height:43px}
+.card,.panel{border-radius:20px}
+@media(hover:none){.tn .ta{display:flex}.ta button{width:30px;height:30px}}
+@media(max-width:1240px){:root{--side:232px;--agent:300px}}
+@media(max-width:640px){:root{--rail:48px;--row:42px}.tn{min-height:42px}.ta button{width:30px;height:30px}}
+
 </style>
 <link rel="stylesheet" href="desktop.css">
 </head>
@@ -1016,7 +1048,7 @@ function dirOk(p){if(!q)return true;return FS.files().some(function(f){return f.
 function build(node,path,depth,cont){FS.keys(node).forEach(function(k){
 var p=path?path+'/'+k:k,n=node.children[k];
 if(q){if(n.type==='file'&&p.toLowerCase().indexOf(q)<0)return;if(n.type==='dir'&&!dirOk(p))return;}
-var row=document.createElement('div');row.className='tn'+(n.type==='dir'&&S.open[p]?' open':'')+(p===S.active?' act':'');
+var row=document.createElement('div');row.className='tn'+(n.type==='dir'&&S.open[p]?' open':'')+(p===S.active?' act':'');row.tabIndex=0;row.setAttribute('role','treeitem');row.setAttribute('aria-label',(n.type==='dir'?'Папка ':'Файл ')+k);row.setAttribute('aria-selected',p===S.active?'true':'false');if(n.type==='dir')row.setAttribute('aria-expanded',S.open[p]?'true':'false');
 row.style.paddingLeft=(6+depth*4)+'px';row.draggable=true;row.dataset.p=p;
 row.innerHTML=(S.bulk?'<input type="checkbox" class="cb" data-chk="'+esc(p)+'"'+(S.sel[p]?' checked':'')+'>':'')+
 (n.type==='dir'?I_CH:'<span class="tw"></span>')+'<span style="color:'+langOf(p).c+';display:flex">'+(n.type==='dir'?I_DIR:I_FILE)+'</span>'+
@@ -1025,6 +1057,7 @@ row.innerHTML=(S.bulk?'<input type="checkbox" class="cb" data-chk="'+esc(p)+'"'+
 '<button data-a="i" title="Инспектор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg></button>'+
 '<button data-a="r" title="Переименовать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></button>'+
 '<button data-a="d" class="d" title="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button></span>';
+row.addEventListener('keydown',function(e){if(e.target!==row)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click();}});
 row.onclick=function(e){var ck=e.target.closest('[data-chk]');
 if(ck){e.stopPropagation();if(ck.checked)S.sel[p]=true;else delete S.sel[p];updateBulk();return;}
 var a=e.target.closest('[data-a]');
