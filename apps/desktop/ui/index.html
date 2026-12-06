@@ -1134,10 +1134,21 @@ if(e.data.ok){clog('exit 0 · изолированный worker','ok');snd('ok')
 else{clog(e.data.error,'err');snd('err');toast('Ошибка: '+e.data.error,'err');}
 computeProblems();};
 worker.postMessage(src);}
-else{setSb('problems');var pr=lint(S.active,FS.read(S.active));
-clog('статический анализ '+S.active+': '+pr.length+' замечаний','info');
-clog('Нативный запуск '+L.n+' — через мост C++. Здесь исполняется JavaScript и HTML-превью.','warn');
-computeProblems();toast('Для '+L.n+' показан анализ','warn');}}
+else{setSb('console');
+if(window.ExCodesDesktop&&typeof window.ExCodesDesktop.runSource==='function'){
+var nativePath=S.active,nativeSource=FS.read(S.active);
+clog('Запуск отдельного процесса: '+L.n,'info');
+window.ExCodesDesktop.runSource(nativePath,nativeSource).then(function(r){
+(r.stdout||'').split(/\r?\n/).filter(Boolean).slice(0,300).forEach(function(line){clog(line,'info');});
+(r.stderr||'').split(/\r?\n/).filter(Boolean).slice(0,300).forEach(function(line){clog(line,'err');});
+if(r.timed_out){clog('Остановлено: превышен лимит времени.','err');toast('Программа остановлена по таймауту','err');}
+else if(r.exit_code===0){clog('Процесс завершён · exit 0 · '+r.duration_ms+' мс','ok');toast('Программа выполнена','ok');}
+else{clog('Процесс завершён · exit '+r.exit_code+' · этап: '+r.stage,'err');toast('Программа завершилась с ошибкой','err');}
+if(r.output_truncated)clog('Вывод ограничен лимитом 256 КБ.','warn');
+computeProblems();
+}).catch(function(error){clog(String(error),'err');toast('Не удалось запустить программу','err');});
+}else{var pr=lint(S.active,FS.read(S.active));clog('Нативный запуск доступен только в установленной desktop-версии. Замечаний анализа: '+pr.length,'warn');computeProblems();}}
+}
 /* ============ search ============ */
 function searchAll(q,cs){if(!q)return[];var out=[],needle=cs?q:q.toLowerCase();
 FS.files().forEach(function(p){var lines=FS.read(p).split('\n'),hits=[];
