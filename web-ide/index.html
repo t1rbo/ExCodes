@@ -919,11 +919,11 @@ var S={cfg:Object.assign({},DEF),profile:null,session:null,KEY:null,lang:'javasc
 tabs:[],active:null,dirty:{},open:{src:true,tests:true},sel:{},bulk:false,fq:'',
 view:'home',chat:[],busy:false,con:[],probs:[],views:[],projects:[],pSel:{},pBulk:false,pq:'',pfilter:'all',psort:'updated',pview:null,
 activity:[],qa:{ran:false,running:false,res:{},ms:0},ollama:{ok:false,models:[]},sbTab:'console',sandH:210,find:{q:'',cs:false}};
-function save(){try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,profile:S.profile,session:S.session,vfs:FS.serialize(),
+function save(){try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,profile:S.profile,vfs:FS.serialize(),
 tabs:S.tabs,active:S.active,open:S.open,views:S.views,projects:S.projects,chat:S.chat.slice(-24),activity:S.activity.slice(0,60),sandH:S.sandH,lang:S.lang}));}catch(e){}}
 var saveT=null;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,400);}
 function load(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(!d)return false;
-S.cfg=Object.assign({},DEF,d.cfg||{});S.profile=d.profile||null;S.session=d.session||null;
+S.cfg=Object.assign({},DEF,d.cfg||{});S.profile=d.profile||null;S.session=null;
 FS.load(d.vfs||'');S.tabs=(d.tabs||[]).filter(function(p){return FS.get(p);});
 S.active=d.active&&FS.get(d.active)?d.active:(S.tabs[0]||null);S.open=d.open||S.open;S.views=d.views||[];
 S.projects=d.projects||[];S.chat=d.chat||[];S.activity=d.activity||[];S.sandH=d.sandH||210;S.lang=d.lang||'javascript';return true;}catch(e){return false;}}
@@ -1967,13 +1967,13 @@ if($('#pprev'))$('#pprev').onclick=function(){D.step=2;renderTab();};}
 function finishPhrase(ph){var salt=crypto.getRandomValues(new Uint8Array(16));
 deriveKey(ph,salt,310000).then(function(k){return encObj(k,{magic:'EXC-UNIFIED',at:Date.now()}).then(function(c){
 var old=S.profile||{};
-S.profile={provider:'phrase',name:old.name||'Локальный профиль',avatar:old.avatar||'',salt:b64(salt),iter:310000,check:c};
+S.profile={provider:'phrase',name:'Локальный профиль',avatar:'',salt:b64(salt),iter:310000,check:c};
 S.KEY=k;D=null;signIn();toast('Vault создан и зашифрован','ok');});})
 .catch(function(e){snd('err');toast('Ошибка: '+e.message,'err');});}
 function unlockPhrase(ph){
 if(!S.profile||!S.profile.check){var salt=crypto.getRandomValues(new Uint8Array(16));
 deriveKey(ph,salt,310000).then(function(k){return encObj(k,{magic:'EXC-UNIFIED',at:Date.now()}).then(function(c){
-S.profile={provider:'phrase',name:'Восстановленный Vault',avatar:'',salt:b64(salt),iter:310000,check:c};S.KEY=k;D=null;signIn();});});return;}
+S.profile={provider:'phrase',name:'Локальный профиль',avatar:'',salt:b64(salt),iter:310000,check:c};S.KEY=k;D=null;signIn();});});return;}
 deriveKey(ph,ub64(S.profile.salt),S.profile.iter).then(function(k){return decObj(k,S.profile.check).then(function(o){
 if(o.magic!=='EXC-UNIFIED')throw new Error('bad');S.KEY=k;D=null;signIn();});})
 .catch(function(){snd('err');toast('Фраза не подошла','err');logAct('auth','Неверная фраза','err');
@@ -1983,9 +1983,9 @@ return '<h2>Вход через GitHub</h2><p class="cs">Персональны�
 (saved?'<div class="oauth"><div class="av">'+(saved.avatar?'<img src="'+esc(saved.avatar)+'" alt="">':esc((saved.name||'G')[0]))+'</div><div style="flex:1;min-width:0"><b>'+esc(saved.name)+'</b><span>@'+esc(saved.login||'')+'</span></div><button class="tb p" id="ghQuick">Войти</button></div>':'')+
 '<label class="fl">Personal access token</label><input class="inp mono" id="ghTok" type="text" placeholder="ghp_…" spellcheck="false">'+
 '<div class="note">Нужен скоуп <b class="mono">read:user</b>. <a href="https://github.com/settings/tokens/new?scopes=read:user&description=ExCodes" target="_blank" rel="noopener noreferrer">Создать токен →</a></div>'+
-'<div class="row"><button class="tb p big" id="ghGo">Войти по токену</button><button class="tb big" id="ghLocal">Без токена</button></div><div id="ghStat"></div>';}
+'<div class="row"><button class="tb p big" id="ghGo">Войти по токену</button></div><div id="ghStat"></div>';}
 function bindGh(){
-if($('#ghQuick'))$('#ghQuick').onclick=function(){S.KEY=null;signIn();};
+
 $('#ghGo').onclick=function(){var t=$('#ghTok').value.trim();
 if(!t){snd('err');$('#ghTok').classList.add('shake');setTimeout(function(){$('#ghTok').classList.remove('shake');},420);toast('Вставь токен','err');return;}
 $('#ghStat').innerHTML='<div class="note"><span class="spin" style="vertical-align:-3px;margin-right:8px"></span>Проверяю токен…</div>';
@@ -2113,11 +2113,11 @@ $('#gateTestN').textContent=totalTests();
 applyCfg();renderLangGrid();renderTree();renderTabs();renderEditor();computeProblems();updateCtx();
 if(innerWidth<=1040){$('#sideClose').style.display='grid';$('#agentClose').style.display='grid';}
 clog('ExCodes Alpha 0.3 запущен · файлов: '+FS.files().length+' · 11 языков · всё в одном файле','ok');
-if(S.session&&S.profile){$('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
+if(false&&S.session&&S.profile){$('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
 S.view='home';renderRail();switchView();renderHome();
 if(!S.chat.length)S.chat=[{role:'agent',text:'С возвращением! Скажи «исправь», «тесты», «readme», «объясни» или «запусти».'}];
 renderChat();connect(true);setRecon();}
-else{renderRail();setTab(S.profile&&S.profile.check?'phrase':'local');}
+else{renderRail();setTab('phrase');}
 updateStatus();
 }
 init();
