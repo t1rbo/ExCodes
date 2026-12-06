@@ -8,6 +8,7 @@ use tauri::Manager;
 mod process;
 mod runtime;
 mod ai_diagnostics;
+mod workspace;
 
 #[repr(C)]
 struct CoreInfo {
