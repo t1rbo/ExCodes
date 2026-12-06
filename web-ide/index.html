@@ -1914,7 +1914,7 @@ S.tabs=[];S.active=null;S.dirty={};S.open={src:true,tests:true};S.sel={};
 var m=FS.files().filter(function(f){return f.indexOf('src/')===0;})[0];
 if(m){S.tabs=[m];S.active=m;}
 S.chat=[{role:'agent',text:'Привет! Я агент ExCodes. Язык: '+(LANGS.filter(function(x){return x.id===id;})[0]||LANGS[0]).n+'. Стартовый репозиторий создан. Скажи «исправь», «тесты», «readme», «объясни» или «запусти».'}];
-signIn();
+$('#gate').hidden=false;$('#app').hidden=true;$('#lockBtn').hidden=true;setTab('phrase');
 toast('Создан проект на '+(LANGS.filter(function(x){return x.id===id;})[0]||LANGS[0]).n,'ok');
 }
 /* ============ auth ============ */
