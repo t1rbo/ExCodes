@@ -1155,29 +1155,41 @@ return doc;}
 function refreshPreview(){var d=previewDoc(),f=$('#pvf');
 if(!d){f.srcdoc='<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><style>body{font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;background:#f7f5fc;color:#6b6478;text-align:center;padding:20px}</style></head><body><div><h2 style="color:#17102b">Нет HTML-файла</h2><p>Создай index.html, чтобы увидеть живое превью.</p></div></body></html>';return;}
 f.srcdoc=d;}
-function runCurrent(){if(!S.active){toast('Открой файл для запуска','warn');snd('err');return;}
-$('#sand').classList.remove('col');var L=langOf(S.active);clog('run '+S.active+' ('+L.n+')','info');snd('run');
-logAct('run','Sandbox: запуск '+S.active,'info');
-if(/\.html?$/.test(S.active)){setSb('preview');toast('Превью обновлено','ok');return;}
-if(/\.py$/.test(S.active)){runPythonInBrowser(FS.read(S.active));return;}\nif(/\.(js|ts)$/.test(S.active)){setSb('console');
-if(worker){worker.terminate();worker=null;}
-var src=FS.read(S.active);if(/\.ts$/.test(S.active)){ensureTypeScript().then(function(ts){var out=ts.transpile(src,{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None});runWorkerSource(out);}).catch(function(e){clog(String(e),'err');toast('Ошибка TypeScript','err');});return;}runWorkerSource(src);return;\nfunction runWorkerSource(src){
-var ws='self.onmessage=function(e){var logs=[];function fmt(x){if(typeof x==="object"){try{return JSON.stringify(x)}catch(err){return String(x)}}return String(x)}'+
-'var cons={log:function(){logs.push(Array.prototype.map.call(arguments,fmt).join(" "))},info:function(){logs.push(Array.prototype.map.call(arguments,fmt).join(" "))},'+
-'warn:function(){logs.push("warn: "+Array.prototype.map.call(arguments,fmt).join(" "))},error:function(){logs.push("error: "+Array.prototype.map.call(arguments,fmt).join(" "))}};'+
-'try{var fn=new Function("console",e.data);fn(cons);postMessage({ok:true,logs:logs})}catch(err){postMessage({ok:false,logs:logs,error:String(err&&err.message||err)})}};';
-worker=new Worker(URL.createObjectURL(new Blob([ws],{type:'text/javascript'})));
-var to=setTimeout(function(){if(worker){worker.terminate();worker=null;clog('timeout > '+S.cfg.timeout+' мс — остановлено','err');snd('err');toast('Остановлено по таймауту','err');}},S.cfg.timeout);
-worker.onmessage=function(e){clearTimeout(to);if(worker){worker.terminate();worker=null;}
-(e.data.logs||[]).forEach(function(l){clog(l,'info');});
-if(e.data.ok){clog('exit 0 · изолированный worker','ok');snd('ok');toast('Скрипт выполнен','ok');}
-else{clog(e.data.error,'err');snd('err');toast('Ошибка: '+e.data.error,'err');}
-computeProblems();};
-worker.postMessage(src);}
-else{setSb('problems');var pr=lint(S.active,FS.read(S.active));
-clog('статический анализ '+S.active+': '+pr.length+' замечаний','info');
-clog('Нативный запуск '+L.n+' — через мост C++. Здесь исполняется JavaScript и HTML-превью.','warn');
-computeProblems();toast('Для '+L.n+' показан анализ','warn');}}
+function runWorkerSource(src){
+ if(worker){worker.terminate();worker=null;}
+ var ws='self.onmessage=function(e){var logs=[];function fmt(x){if(typeof x==="object"){try{return JSON.stringify(x)}catch(err){return String(x)}}return String(x)}'+
+ 'var cons={log:function(){logs.push(Array.prototype.map.call(arguments,fmt).join(" "))},info:function(){logs.push(Array.prototype.map.call(arguments,fmt).join(" "))},'+
+ 'warn:function(){logs.push("warn: "+Array.prototype.map.call(arguments,fmt).join(" "))},error:function(){logs.push("error: "+Array.prototype.map.call(arguments,fmt).join(" "))}};'+
+ 'try{var fn=new Function("console",e.data);fn(cons);postMessage({ok:true,logs:logs})}catch(err){postMessage({ok:false,logs:logs,error:String(err&&err.message||err)})}};';
+ worker=new Worker(URL.createObjectURL(new Blob([ws],{type:'text/javascript'})));
+ var to=setTimeout(function(){if(worker){worker.terminate();worker=null;clog('timeout > '+S.cfg.timeout+' мс — остановлено','err');snd('err');toast('Остановлено по таймауту','err');}},S.cfg.timeout);
+ worker.onmessage=function(e){clearTimeout(to);if(worker){worker.terminate();worker=null;}
+  (e.data.logs||[]).forEach(function(l){clog(l,'info');});
+  if(e.data.ok){clog('exit 0 · изолированный worker','ok');snd('ok');toast('Скрипт выполнен','ok');}
+  else{clog(e.data.error,'err');snd('err');toast('Ошибка: '+e.data.error,'err');}
+  computeProblems();
+ };
+ worker.postMessage(src);
+}
+function runCurrent(){
+ if(!S.active){toast('Открой файл для запуска','warn');snd('err');return;}
+ $('#sand').classList.remove('col');var L=langOf(S.active);clog('run '+S.active+' ('+L.n+')','info');snd('run');
+ logAct('run','Sandbox: запуск '+S.active,'info');
+ if(/\.html?$/.test(S.active)){setSb('preview');toast('Превью обновлено','ok');return;}
+ if(/\.py$/.test(S.active)){runPythonInBrowser(FS.read(S.active));return;}
+ if(/\.(js|ts)$/.test(S.active)){
+  setSb('console');var src=FS.read(S.active);
+  if(/\.ts$/.test(S.active)){
+   ensureTypeScript().then(function(ts){var out=ts.transpile(src,{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None});runWorkerSource(out);})
+    .catch(function(e){clog(String(e),'err');toast('Ошибка TypeScript','err');});
+  }else runWorkerSource(src);
+  return;
+ }
+ setSb('problems');var pr=lint(S.active,FS.read(S.active));
+ clog('статический анализ '+S.active+': '+pr.length+' замечаний','info');
+ clog('Нативный запуск '+L.n+' недоступен в браузерной сборке. Используй Desktop runtime или WASM-адаптер.','warn');
+ computeProblems();toast('Для '+L.n+' показан анализ','warn');
+}
 /* ============ search ============ */
 function searchAll(q,cs){if(!q)return[];var out=[],needle=cs?q:q.toLowerCase();
 FS.files().forEach(function(p){var lines=FS.read(p).split('\n'),hits=[];
