@@ -1148,7 +1148,6 @@ if(r.output_truncated)clog('Вывод ограничен лимитом 256 К�
 computeProblems();
 }).catch(function(error){clog(String(error),'err');toast('Не удалось запустить программу','err');});
 }else{var pr=lint(S.active,FS.read(S.active));clog('Нативный запуск доступен только в установленной desktop-версии. Замечаний анализа: '+pr.length,'warn');computeProblems();}}
-}
 /* ============ search ============ */
 function searchAll(q,cs){if(!q)return[];var out=[],needle=cs?q:q.toLowerCase();
 FS.files().forEach(function(p){var lines=FS.read(p).split('\n'),hits=[];
