@@ -68,7 +68,7 @@ jobs:
           PY
           node --check ui-inline-check.js
           node --check web-ide-inline-check.js
-          python3 -c "from pathlib import Path; Path('ui-inline-check.js').unlink(missing_ok=True); Path('web-inline-check.js').unlink(missing_ok=True)"
+          python3 -c "from pathlib import Path; Path('ui-inline-check.js').unlink(missing_ok=True); Path('web-ide-inline-check.js').unlink(missing_ok=True)"
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
