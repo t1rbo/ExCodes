@@ -13,7 +13,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Let an active installer build finish; newer pushes must not cancel it.
+  cancel-in-progress: false
 
 env:
   APP_DIR: apps/desktop
