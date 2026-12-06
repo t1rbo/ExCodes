@@ -673,7 +673,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <div class="view" id="vIde" hidden>
 <aside id="side">
 <div class="ph">
-<span class="pt">Проводник</span>
+<span class="pt">Проводник</span>\n<button class="mi" id="wsOpen" title="Открыть папку на компьютере" style="width:auto;padding:0 8px;font-size:10px">Открыть папку</button>
 <button class="mi" id="nfBtn" title="Новый файл"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></svg></button>
 <button class="mi" id="ndBtn" title="Новая папка"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
 <button class="mi" id="bulkBtn" title="Массовый выбор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
@@ -1261,6 +1261,34 @@ $('#scope').value=c.scope;$('#ctxSand').checked=c.ctxSand;$('#stream').checked=c
 $('#fsort').value=c.fsort;$('#sand').style.height=S.sandH+'px';
 paint();updateStatus();updateOllamaUI();}
 /* ============ editor ============ */
+
+var nativeWorkspaceRoot=null;
+function nativeInvoke(name,args){var api=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;if(!api)throw new Error('Открой установленную desktop-версию ExCodes');return api(name,args||{});}
+async function openNativeWorkspace(path){
+  var root=await nativeInvoke('workspace_open_directory',{path:path});
+  FS.root={type:'dir',content:'',children:{}};FS.stack=[];S.tabs=[];S.active=null;S.dirty={};S.open={};nativeWorkspaceRoot=root;
+  async function loadDir(rel){
+    var entries=await nativeInvoke('workspace_list_directory',{path:rel||null});
+    for(var i=0;i<entries.length;i++){
+      var item=entries[i];
+      if(item.kind==='dir'){FS.mkdir(item.path,true);S.open[item.path]=true;await loadDir(item.path);}
+      else if(item.kind==='file'&&item.size<=5*1024*1024){
+        try{var data=await nativeInvoke('workspace_read_file',{path:item.path});FS.write(item.path,data,true);}catch(err){console.warn('Пропущен файл '+item.path,err);}
+      }
+    }
+  }
+  await loadDir('');
+  after();go('ide');toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
+}
+var nativeSaveTimer=null;
+function scheduleNativeSave(path,content){
+  if(!nativeWorkspaceRoot)return;
+  clearTimeout(nativeSaveTimer);
+  nativeSaveTimer=setTimeout(async function(){
+    try{await nativeInvoke('workspace_write_file',{path:path,content:content});delete S.dirty[path];renderTabs();toast('Сохранено на диске: '+path,'ok');}
+    catch(err){toast('Ошибка сохранения на диск: '+String(err),'err');}
+  },500);
+}
 var codeEl=$('#code'),hlEl=$('#hl'),gutEl=$('#gut');
 function openFile(p){var n=FS.get(p);if(!n||n.type!=='file')return;
 if(S.tabs.indexOf(p)<0)S.tabs.push(p);S.active=p;S.view='ide';
@@ -1281,7 +1309,7 @@ var n=gutterLines(v),g='';for(var i=1;i<=n;i++)g+=i+'\\n';gutEl.textContent=g;sy
 function syncScroll(){hlEl.scrollTop=codeEl.scrollTop;hlEl.scrollLeft=codeEl.scrollLeft;gutEl.scrollTop=codeEl.scrollTop;}
 codeEl.addEventListener('scroll',syncScroll);
 codeEl.addEventListener('input',function(){if(!S.active)return;FS.rewrite(S.active,codeEl.value);S.dirty[S.active]=true;
-paint();renderTabs();updateStatus();saveSoon();clearTimeout(probT);probT=setTimeout(computeProblems,600);});
+paint();renderTabs();updateStatus();saveSoon();scheduleNativeSave(S.active,codeEl.value);clearTimeout(probT);probT=setTimeout(computeProblems,600);});
 codeEl.addEventListener('keyup',updatePos);codeEl.addEventListener('click',updatePos);
 codeEl.addEventListener('keydown',function(e){if(e.key==='Tab'){e.preventDefault();
 var s=codeEl.selectionStart,en=codeEl.selectionEnd,pad='';for(var i=0;i<S.cfg.tab;i++)pad+=' ';
@@ -2189,6 +2217,7 @@ $('#themeBtn').onclick=function(){S.cfg.theme=S.cfg.theme==='dark'?'light':'dark
 $('#lockBtn').onclick=function(){lock(false);};
 $('#userPill').onclick=function(){if(S.session)go('vault');};
 $('#nfBtn').onclick=function(){newFile('');};
+$('#wsOpen').onclick=function(){ask('Открыть папку проекта','',function(v){return v&&v.trim()?null:'Вставь полный путь к папке';},function(v){openNativeWorkspace(v.trim()).catch(function(err){toast('Не удалось открыть папку: '+String(err),'err');});},'Открыть');};
 $('#ndBtn').onclick=newDir;
 $('#bulkBtn').onclick=function(){S.bulk=!S.bulk;if(!S.bulk)S.sel={};renderTree();snd('tick');};
 $('#findBtn').onclick=function(){go('find');};
