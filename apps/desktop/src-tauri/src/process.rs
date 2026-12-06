@@ -362,7 +362,7 @@ mod tests {
     #[test]
     fn rejects_unsupported_language_extensions() {
         let error = run_source("example.rb".into(), "puts 'hello'".into()).unwrap_err();
-        assert!(error.contains("поддерживает Python, C и C++"));
+        assert!(error.contains("runtime-адаптера"));
     }
 
     #[test]
