@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   APP_DIR: apps/desktop
 
@@ -25,15 +29,6 @@ jobs:
             os: windows-latest
             bundles: nsis
             artifact: excodes-windows-x64
-          - name: macOS Universal (DMG)
-            os: macos-latest
-            bundles: dmg
-            target: universal-apple-darwin
-            artifact: excodes-macos-universal
-          - name: Linux x64 (DEB RPM AppImage)
-            os: ubuntu-22.04
-            bundles: deb,rpm,appimage
-            artifact: excodes-linux-x64
 
     runs-on: ${{ matrix.os }}
 
