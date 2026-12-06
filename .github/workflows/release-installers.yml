@@ -29,6 +29,15 @@ jobs:
             os: windows-latest
             bundles: nsis
             artifact: excodes-windows-x64
+          - name: macOS Universal (DMG)
+            os: macos-latest
+            target: universal-apple-darwin
+            bundles: dmg
+            artifact: excodes-macos-universal
+          - name: Linux x64 (AppImage, DEB, RPM)
+            os: ubuntu-22.04
+            bundles: appimage,deb,rpm
+            artifact: excodes-linux-x64
 
     runs-on: ${{ matrix.os }}
 
