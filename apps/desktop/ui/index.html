@@ -1103,9 +1103,23 @@ async function openRuntimeManager(){
 $('#runtimeBtn').onclick=openRuntimeManager;
 
 
+var approvedRemoteAiOrigins={};
+function approveAiEndpoint(raw){
+ try{
+  var u=new URL(String(raw||'').trim());
+  if(!/^https?:$/.test(u.protocol)||u.username||u.password)throw new Error('Разрешены только HTTP(S) адреса без логина и пароля.');
+  var host=u.hostname.toLowerCase(),local=host==='localhost'||host==='127.0.0.1'||host==='[::1]'||host==='::1'||/^127(?:\.\d{1,3}){3}$/.test(host);
+  if(local)return true;
+  var origin=u.origin;
+  if(approvedRemoteAiOrigins[origin])return true;
+  if(!window.confirm('ВНИМАНИЕ: удалённая Ollama '+origin+' получит запросы ИИ, сообщения и включённый контекст файлов проекта. Разрешай только серверу, которому доверяешь. Разрешить до закрытия приложения?'))return false;
+  approvedRemoteAiOrigins[origin]=true;return true;
+ }catch(error){toast('Адрес Ollama некорректен: '+String(error.message||error),'err');return false;}
+}
 var aiPullController=null;
 async function pullAiModel(modelId,button){
  var base=($('#burl')?$('#burl').value:'http://127.0.0.1:11434').replace(/\/+$/,'');
+ if(!approveAiEndpoint(base))return;
  aiPullController=new AbortController();button.disabled=false;button.textContent='Отменить загрузку';
  button.onclick=function(){if(aiPullController)aiPullController.abort();};
  try{
@@ -1119,6 +1133,7 @@ async function pullAiModel(modelId,button){
 
 async function benchmarkAiModel(modelId,button){
  var base=($('#burl')?$('#burl').value:'http://127.0.0.1:11434').replace(/\/+$/,'');
+ if(!approveAiEndpoint(base))return;
  button.disabled=true;button.textContent='Тестирование…';
  try{
   var response=await fetch(base+'/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:modelId,prompt:'Write a short JavaScript function that checks whether a string is a palindrome. Include only code.',stream:false,options:{temperature:0,num_predict:64},keep_alive:'1m'}),signal:AbortSignal.timeout(180000)});
@@ -1562,7 +1577,7 @@ var sel=$('#model'),cur=S.cfg.model;
 sel.innerHTML='<option value="">демо-агент</option>'+S.ollama.models.map(function(m){return '<option value="'+esc(m)+'">'+esc(m)+'</option>';}).join('');
 sel.value=S.ollama.models.indexOf(cur)>=0?cur:'';updateStatus();}
 var reconT=null;
-function connect(silent){var base=S.cfg.base.replace(/\/+$/,''),ctl=new AbortController(),to=setTimeout(function(){ctl.abort();},4000);
+function connect(silent){var base=S.cfg.base.replace(/\/+$/,'');if(!approveAiEndpoint(base)){S.ollama.ok=false;updateOllamaUI();return Promise.resolve(false);}var ctl=new AbortController(),to=setTimeout(function(){ctl.abort();},4000);
 return fetch(base+'/api/tags',{signal:ctl.signal}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
 .then(function(j){clearTimeout(to);S.ollama.models=(j.models||[]).map(function(m){return m.name;});S.ollama.ok=true;
 if(!S.cfg.model&&S.ollama.models.length)S.cfg.model=S.ollama.models[0];
@@ -1572,7 +1587,7 @@ if(!silent){snd('ok');toast('Ollama на связи: '+S.ollama.models.length+' 
 if(!silent){snd('err');toast('Мост не ответил — работает демо-агент','warn');}return false;});}
 function setRecon(){if(reconT){clearInterval(reconT);reconT=null;}
 if(S.cfg.recon)reconT=setInterval(function(){if(!S.ollama.ok&&!S.cfg.demo&&S.session)connect(true);},15000);}
-function ollamaChat(msgs,onDelta){var base=S.cfg.base.replace(/\/+$/,'');
+function ollamaChat(msgs,onDelta){var base=S.cfg.base.replace(/\/+$/,'');if(!approveAiEndpoint(base))return Promise.reject(new Error('Подключение к удалённой Ollama не разрешено.'));
 var body={model:S.cfg.model,messages:msgs,stream:!!S.cfg.stream,options:{temperature:S.cfg.temp,num_predict:S.cfg.tokens}};
 return fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
 if(!r.ok)throw new Error('HTTP '+r.status);
