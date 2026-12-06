@@ -7,6 +7,7 @@
   // Native execution bridge. The Rust host starts a bounded child process; it
   // does not execute user source inside the IDE process.
   window.ExCodesDesktop = {
+    isNative: typeof invoke === "function",
     runSource: function (path, source) {
       if (typeof invoke !== "function") {
         return Promise.reject(new Error("Нативный запуск доступен только в приложении ExCodes для Windows."));
