@@ -174,6 +174,7 @@ fn install_runtime(id: String) -> Result<String, String> {
 
 fn main() {
     tauri::Builder::default()
+        .manage(workspace::WorkspaceState::default())
         .setup(|_app| {
             let status = unsafe { excodes_core_initialize() };
             if status != 0 {
@@ -192,7 +193,15 @@ fn main() {
             language_catalog,
             run_native,
             runtime_catalog,
-            install_runtime
+            install_runtime,
+            workspace::workspace_open_directory,
+            workspace::workspace_close,
+            workspace::workspace_list_directory,
+            workspace::workspace_read_file,
+            workspace::workspace_write_file,
+            workspace::workspace_create_entry,
+            workspace::workspace_rename_entry,
+            workspace::workspace_delete_entry
         ])
         .run(tauri::generate_context!())
         .expect("failed to run ExCodes Desktop");
