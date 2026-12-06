@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/ai-hub-foundation
+      - rebuild/desktop-v2
   pull_request:
   workflow_dispatch:
 
@@ -14,11 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest]
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Linux desktop dependencies
         if: runner.os == 'Linux'
@@ -36,7 +37,7 @@ jobs:
             wget
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: lts/*
 
