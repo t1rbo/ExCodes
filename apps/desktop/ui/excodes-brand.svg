@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="140" viewBox="0 0 560 140" role="img" aria-labelledby="title">
+<title id="title">ExCodes</title>
+<defs>
+  <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#a855f7"/><stop offset=".52" stop-color="#7138ed"/><stop offset="1" stop-color="#22d3ee"/>
+  </linearGradient>
+  <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#c4b5fd"/><stop offset=".48" stop-color="#a78bfa"/><stop offset="1" stop-color="#67e8f9"/>
+  </linearGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c4b5fd"/>
+  </linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feGaussianBlur stdDeviation="3" result="blur"/><feColorMatrix in="blur" type="matrix" values="0.35 0 0 0 0.35 0 0.2 0 0 0.12 0 0 0.8 0 0.7 0 0 0 .45 0" result="glow"/><feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+<g filter="url(#shadow)">
+  <path d="M73 9 124 38.5v59L73 127 22 97.5v-59Z" fill="#17112b" stroke="url(#frame)" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M56 39h39v11H69v12h24v11H69v12h27v11H56Z" fill="url(#metal)"/>
+</g>
+<text x="151" y="96" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="76" font-weight="800" letter-spacing="-4" fill="#f8f7ff">Ex</text>
+<text x="241" y="96" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="76" font-weight="800" letter-spacing="-4" fill="url(#word)">Codes</text>
+</svg>
