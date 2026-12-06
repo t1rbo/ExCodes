@@ -1009,29 +1009,45 @@ var AI_HUB_MODELS=[
 ];
 function aiModelEstimate(m){return {weights:Math.ceil(m.params*.62*10)/10,minimum:Math.ceil((m.params*.62+2.5)*10)/10,recommended:Math.ceil((m.params*.62*1.35+4)*10)/10};}
 async function openAiHub(){
- modal('<h3>ExCodes AI Hub · Web</h3><p class="cs">Браузер ограничивает доступ к оборудованию. Здесь доступны только приблизительная оценка ОЗУ и число логических потоков. Для точной диагностики открой Desktop.</p><div id="aiHubStatus" class="panel" style="padding:14px;margin:10px 0">Проверяем доступные данные…</div><div id="aiHubModels"></div><div class="mf"><button class="mb" id="aiHubRescan">Повторить</button><button class="mb" id="aiHubClose">Закрыть</button></div>',function(){$('#aiHubClose').onclick=function(){if(mC)mC();};});
- var ram=navigator.deviceMemory?Number(navigator.deviceMemory):0,cores=navigator.hardwareConcurrency||0;
- $('#aiHubStatus').innerHTML='<b>ОЗУ браузера: '+(ram?ram+' ГБ (приблизительная оценка)':'браузер не раскрывает')+'</b><div class="cs">'+cores+' логических потоков · GPU VRAM и пропускная способность не доступны для надёжного измерения в браузере</div>';
- var localModels=[],ollamaError=null;
- var base=$('#burl')?$('#burl').value:'http://127.0.0.1:11434';
- try{var response=await fetch(base.replace(/\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)});if(response.ok){var j=await response.json();localModels=j.models||[];}else ollamaError='Ollama HTTP '+response.status;}catch(e){ollamaError=String(e);}
- var memoryKnown=false; /* Browser deviceMemory is only a coarse total-memory hint, not free RAM. */
- var available=0;
- var rows=AI_HUB_MODELS.map(function(m){var e=aiModelEstimate(m),installed=localModels.find(function(n){return n.name===m.id;});return {m:m,e:e,fits:memoryKnown&&available>=e.minimum,local:!!installed,installed:installed};}).sort(function(a,b){return Number(b.fits)-Number(a.fits)||a.m.params-b.m.params;});
- var feasible=rows.filter(function(x){return x.fits;}),noFit=!feasible.length,pool=feasible.length?feasible:[rows[0]];
- var fastestId=pool.slice().sort(function(a,b){return a.m.params-b.m.params;})[0].m.id;
- var balancedId=pool[0].m.id;
- var strongestId=pool.slice().sort(function(a,b){return b.m.params-a.m.params;})[0].m.id;
- $('#aiHubModels').innerHTML='<h4>Кандидаты</h4><div class="cs">Расчёт ориентировочный: Q4-подобные веса + запас на runtime и контекст. Не является гарантией запуска. Для установленных моделей отображаются фактические размер и квантование из Ollama.</div>'+(ollamaError?'<div class="note e">Локальный Ollama не отвечает: '+esc(ollamaError)+'. Проверь адрес и CORS.</div>':'')+rows.map(function(x){
-  var role=!memoryKnown?'ОЗУ не определена в браузере · совместимость не подтверждена':noFit?'Самый лёгкий вариант · ОЗУ может не хватить':pool.length===1?'Единственный подходящий вариант':(x.m.id===fastestId?'Самая быстрая из подходящих':x.m.id===balancedId?'Оптимальный баланс':x.m.id===strongestId?'Максимум качества из подходящих':'Дополнительный вариант');
-  var actual=x.installed?'Установлено: '+(x.installed.size/1073741824).toFixed(2)+' ГБ · '+((x.installed.details&&x.installed.details.quantization_level)||'квантование неизвестно')+' · '+((x.installed.details&&x.installed.details.parameter_size)||''):'Оценка весов: ~'+x.e.weights+' ГБ · минимум ~'+x.e.minimum+' ГБ · рекомендовано ~'+x.e.recommended+' ГБ';
-  return '<div class="panel" style="padding:12px;margin:8px 0"><b>'+esc(x.m.name)+'</b><div class="cs">'+esc(x.m.kind)+' · '+role+'</div><div class="cs">'+esc(actual)+'</div><span class="lv '+(x.local||x.fits?'ok':'warn')+'">'+(x.local?'Установлена':memoryKnown?(x.fits?'Кандидат':'Может быть тяжёлой'):'Неизвестно · нужна Desktop-проверка')+'</span><div style="margin-top:8px">'+(x.local?'<button class="mb ok" data-ai-use="'+esc(x.installed.name)+'">Использовать в редакторе</button><button class="mb" data-ai-bench="'+esc(x.installed.name)+'">Тест скорости</button>':'<button class="mb" data-ai-pull="'+esc(x.m.id)+'">Установить модель</button>')+'</div></div>';
- }).join('');;
- Array.prototype.slice.call(document.querySelectorAll('[data-ai-pull]')).forEach(function(b){b.onclick=function(){confirm2('Загрузить локальную модель?','Модель '+b.dataset.aiPull+' будет загружена на этот компьютер через подключённый Ollama. Загрузка может занять несколько гигабайт.','Загрузить',function(){pullAiModel(b.dataset.aiPull,b);});};});
- Array.prototype.slice.call(document.querySelectorAll('[data-ai-use]')).forEach(function(b){b.onclick=function(){S.cfg.model=b.dataset.aiUse;S.cfg.demo=false;updateOllamaUI();saveSoon();if(mC)mC();connect(false);toast('Модель выбрана для редактора','ok');};});
- Array.prototype.slice.call(document.querySelectorAll('[data-ai-bench]')).forEach(function(b){b.onclick=function(){confirm2('Проверить скорость модели?','ExCodes отправит короткий тестовый запрос локальному Ollama, измерит скорость генерации и время загрузки модели. Возможна высокая нагрузка на ПК.','Запустить тест',function(){benchmarkAiModel(b.dataset.aiBench,b);});};});
- $('#aiHubRescan').onclick=openAiHub;
+ modal('<h3>ExCodes AI Hub · диагностика устройства</h3><p class="cs">Нажми «Начать диагностику». В браузере доступны только безопасные оценки: ОС не раскрывает свободную ОЗУ, точную модель CPU и VRAM. Интернет-каталог загружается отдельно; локальная LLM для диагностики не используется.</p><div id="aiHubStatus" class="panel" style="padding:14px;margin:10px 0">Готов к проверке устройства</div><div id="aiHubModels"></div><div class="mf"><button class="mb ok" id="aiHubRescan">Начать диагностику</button><button class="mb" id="aiHubClose">Закрыть</button></div>',function(){$('#aiHubClose').onclick=function(){if(mC)mC();};});
+ async function browserProbe(){
+  var ram=navigator.deviceMemory?Number(navigator.deviceMemory):0,cores=navigator.hardwareConcurrency||0;
+  var mobile=!!(navigator.userAgentData&&navigator.userAgentData.mobile)||(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+  var gpu='Не раскрывается браузером',bandwidth=null;
+  try{var c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');if(gl){var ext=gl.getExtension('WEBGL_debug_renderer_info');gpu=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)||gpu;var lose=gl.getExtension('WEBGL_lose_context');if(lose)lose.loseContext();}}catch(_){}
+  try{var n=2*1024*1024,a=new Uint8Array(n),b=new Uint8Array(n);a.fill(7);var t=performance.now();for(var i=0;i<4;i++)b.set(a);var sec=(performance.now()-t)/1000;if(sec>0)bandwidth=n*8/sec/1e9;}catch(_){}
+  var budget=ram?ram*.4:0;
+  return {ram:ram,cores:cores,mobile:mobile,gpu:gpu,bandwidth:bandwidth,budget:budget};
+ }
+ async function scan(){
+  var btn=$('#aiHubRescan');btn.disabled=true;btn.textContent='Диагностика…';
+  $('#aiHubStatus').textContent='Проверяем характеристики устройства…';
+  $('#aiHubModels').innerHTML='';
+  try{
+   var p=await browserProbe();
+   var base=$('#burl')?$('#burl').value:'http://127.0.0.1:11434',localModels=[],ollamaError=null;
+   try{var resp=await fetch(base.replace(/\\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)});if(!resp.ok)throw Error('HTTP '+resp.status);var tags=await resp.json();localModels=tags.models||[];}catch(e){ollamaError=String(e);}
+   var device=p.mobile?'Мобильное устройство':'Компьютер / планшет';
+   $('#aiHubStatus').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+
+    '<div><div class="cs">Устройство</div><b>'+device+'</b><div class="cs">'+(navigator.platform||'Платформа скрыта')+'</div></div>'+
+    '<div><div class="cs">Память</div><b>'+(p.ram?p.ram+' ГБ · грубая оценка':'Не раскрывается')+'</b><div class="cs">'+(p.budget?'Предварительный бюджет модели ~'+p.budget.toFixed(1)+' ГБ (не свободная ОЗУ)':'Доступный бюджет неизвестен')+'</div></div>'+
+    '<div><div class="cs">CPU</div><b>'+p.cores+' потоков</b><div class="cs">Точная модель скрыта браузером</div></div>'+
+    '<div><div class="cs">GPU</div><b>'+esc(p.gpu)+'</b><div class="cs">VRAM недоступна для точного измерения</div></div>'+
+    '<div><div class="cs">Тест памяти</div><b>'+(p.bandwidth?p.bandwidth.toFixed(1)+' GB/s':'Не выполнен')+'</b><div class="cs">Короткий тест копирования в браузере, не паспортная скорость RAM</div></div>'+
+    '</div><div class="cs" style="margin-top:10px">Локальная Ollama: '+(ollamaError?'не обнаружена ('+esc(ollamaError)+')':localModels.length+' моделей обнаружено')+'. Диагностика выполняется без LLM.</div>';
+   var rows=AI_HUB_MODELS.map(function(m){var e=aiModelEstimate(m),installed=localModels.find(function(x){return x.name===m.id;});return {m:m,e:e,installed:installed,fits:!!p.budget&&p.budget>=e.minimum};}).sort(function(a,b){return Number(b.fits)-Number(a.fits)||a.m.params-b.m.params;});
+   $('#aiHubModels').innerHTML='<h4>Предварительный подбор</h4><div class="cs">Оценка использует консервативный бюджет 40% от грубой категории общей ОЗУ браузера. Это фильтр-кандидат, а не гарантия запуска. На телефонах возможности браузера особенно ограничены.</div>'+
+    rows.map(function(x){var state=x.installed?'Установлена':!p.ram?'Недостаточно данных':x.fits?'Кандидат для проверки':'Вероятно слишком тяжёлая';return '<div class="panel" style="padding:12px;margin:8px 0"><b>'+esc(x.m.name)+'</b><div class="cs">'+esc(x.m.kind)+' · '+state+'</div><div class="cs">Вес Q4 ориентировочно ~'+x.e.weights+' ГБ · бюджет с запасом ~'+x.e.minimum+' ГБ · контекст до '+x.m.ctx.toLocaleString('ru-RU')+'</div>'+(x.installed?'<button class="mb ok" data-ai-use="'+esc(x.installed.name)+'">Использовать в редакторе</button>':'<button class="mb" data-ai-pull="'+esc(x.m.id)+'">Установить через Ollama</button>')+'</div>';}).join('');
+   Array.prototype.slice.call(document.querySelectorAll('[data-ai-pull]')).forEach(function(b){b.onclick=function(){confirm2('Загрузить локальную модель?','Модель '+b.dataset.aiPull+' будет загружена на это устройство через Ollama.','Загрузить',function(){pullAiModel(b.dataset.aiPull,b);});};});
+   Array.prototype.slice.call(document.querySelectorAll('[data-ai-use]')).forEach(function(b){b.onclick=function(){S.cfg.model=b.dataset.aiUse;S.cfg.demo=false;updateOllamaUI();saveSoon();if(mC)mC();connect(false);toast('Модель выбрана для редактора','ok');};});
+   $('#aiHubModels').insertAdjacentHTML('beforeend','<h4 style="margin-top:18px">Интернет-каталог Hugging Face</h4><div id="aiHubOnline" class="cs">Загружаем актуальные карточки моделей…</div>');
+   try{var online=await fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&direction=-1&limit=8',{signal:AbortSignal.timeout(7000)});if(!online.ok)throw Error('HTTP '+online.status);var list=await online.json();$('#aiHubOnline').innerHTML=list.slice(0,8).map(function(x){return '<div class="panel" style="padding:9px;margin:6px 0"><b>'+esc(x.id||'Модель')+'</b><div class="cs">'+Number(x.downloads||0).toLocaleString('ru-RU')+' загрузок · популярность не означает совместимость с устройством</div><a href="https://huggingface.co/'+encodeURIComponent(x.id||'')+'" target="_blank" rel="noopener">Карточка модели ↗</a></div>';}).join('')||'Каталог не вернул моделей';}catch(e){$('#aiHubOnline').textContent='Интернет-каталог временно недоступен: '+String(e)+'. Локальная диагностика завершена; можно повторить позже.';}
+  }catch(e){$('#aiHubStatus').innerHTML='<div class="note e">'+esc(String(e))+'</div>';}
+  btn.disabled=false;btn.textContent='Повторить диагностику';
+ }
+ $('#aiHubRescan').onclick=scan;
 }
+
 $('#aiHubBtn').onclick=openAiHub;
 
 async function runPythonInBrowser(source){setSb('console');clog('Загрузка Python WebAssembly runtime…','info');try{var py=await ensurePyodide();await py.runPythonAsync(source);clog('Python завершён','ok');toast('Python выполнен','ok');}catch(error){clog(String(error),'err');toast('Ошибка Python: '+String(error),'err');}computeProblems();}
