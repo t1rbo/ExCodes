@@ -1113,7 +1113,7 @@ async function pullAiModel(modelId,button){
   if(!response.ok)throw new Error('Ollama HTTP '+response.status);
   var reader=response.body.getReader(),decoder=new TextDecoder(),buffer='';
   while(true){var part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});var lines=buffer.split('\n');buffer=lines.pop();lines.forEach(function(line){if(!line.trim())return;try{var p=JSON.parse(line);if(p.total&&p.completed)button.textContent='Загрузка '+Math.floor(p.completed/p.total*100)+'%';else if(p.status)button.textContent=p.status.slice(0,26);}catch(e){}});}
-  toast('Модель загружена: '+modelId,'ok');aiPullController=null;openAiHub();
+  toast('Модель загружена: '+modelId,'ok');aiPullController=null;if(!$('#modal').hidden)openAiHub();
  }catch(e){aiPullController=null;if(e.name==='AbortError')toast('Загрузка отменена','warn');else toast('Не удалось загрузить модель: '+String(e)+' · проверь Ollama и CORS','err');button.disabled=false;button.textContent='Повторить загрузку';}
 }
 
@@ -1180,6 +1180,7 @@ async function openAiHub(){
    return {m:m,e:e,fits:fits,good:good,gpuFit:gpuFit,score:score};
   }).sort(function(a,b){return Number(b.fits)-Number(a.fits)||a.m.params-b.m.params;});
   var feasible=ranked.filter(function(x){return x.fits;});
+  var noFit=!feasible.length;
   var pool=feasible.length?feasible:[ranked[0]];
   var fastestId=pool[0].m.id,balancedId=pool[Math.floor((pool.length-1)/2)].m.id,strongestId=pool[pool.length-1].m.id;
   var localModels=[];
@@ -1193,7 +1194,7 @@ async function openAiHub(){
    ranked.map(function(x,i){
     var installed=localModels.find(function(n){return n.name===x.m.id||n.name.indexOf(x.m.id.split(':')[0]+':')===0;});
     var local=!!installed;
-    var role=pool.length===1?'Единственный кандидат':(x.m.id===fastestId?'Самая быстрая':x.m.id===balancedId?'Оптимальный баланс':x.m.id===strongestId?'Максимум качества':'Дополнительный вариант');
+    var role=noFit?'Самый лёгкий вариант · ОЗУ мало':pool.length===1?'Единственный подходящий вариант':(x.m.id===fastestId?'Самая быстрая':x.m.id===balancedId?'Оптимальный баланс':x.m.id===strongestId?'Максимум качества':'Дополнительный вариант');
     var state=local?'Уже установлена':(x.fits?(x.good?'Подходит':'Запустится с ограничениями'):'ОЗУ может быть недостаточно');
     var badge=local?'ok':(x.fits?'ok':'warn');
     var cpuRoof=bw&&x.e.weights>0?(bw/x.e.weights).toFixed(1):null;
