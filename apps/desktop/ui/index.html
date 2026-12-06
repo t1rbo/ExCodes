@@ -2140,7 +2140,7 @@ function finishPhrase(ph){var salt=crypto.getRandomValues(new Uint8Array(16));
 deriveKey(ph,salt,310000).then(function(k){return encObj(k,{magic:'EXC-UNIFIED',at:Date.now()}).then(function(c){
 var old=S.profile||{};
 S.profile={provider:'phrase',name:'Локальный профиль',avatar:'',salt:b64(salt),iter:310000,check:c};
-S.KEY=k;D=null;signIn();toast('Vault создан и зашифрован','ok');});})
+S.KEY=k;D=null;signIn();toast('Ключ Vault создан','ok');});})
 .catch(function(e){snd('err');toast('Ошибка: '+e.message,'err');});}
 function unlockPhrase(ph){
 if(!S.profile||!S.profile.check){var salt=crypto.getRandomValues(new Uint8Array(16));
@@ -2164,7 +2164,7 @@ fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+t,Accept:'
 .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
 .then(function(u){var old=S.profile||{};S.profile={provider:'github',name:u.name||u.login,login:u.login,avatar:u.avatar_url||'',salt:old.salt,iter:old.iter,check:old.check};S.KEY=null;signIn();})
 .catch(function(e){snd('err');$('#ghStat').innerHTML='<div class="note e">GitHub отклонил токен ('+esc(e.message)+'). Проверь скоуп read:user.</div>';});};}
-function localHTML(){return '<h2>Быстрый вход отключён</h2><p class="cs">Вход по произвольному имени не подтверждает личность. Создай крипто-фразу Vault или разблокируй существующий Vault.</p><div class="row"><button class="tb p big" id="lnGo">Перейти к защищённому входу</button></div><div class="note w">Имя профиля не является паролем. Для входа требуется крипто-фраза или подтверждённый GitHub-токен.</div>';}
+function localHTML(){return '<h2>Быстрый вход отключён</h2><p class="cs">Вход по произвольному имени не подтверждает личность. Создай крипто-фразу Vault или разблокируй существующий Vault.</p><div class="row"><button class="tb p big" id="lnGo">Перейти к защищённому входу</button></div><div class="note w">Имя профиля не является паролем. Для входа требуется крипто-фраза или подтверждённый GitHub-токен. Важно: рабочие файлы пока могут храниться в локальном хранилище без полного шифрования.</div>';}
 function bindLocal(){$('#lnGo').onclick=function(){setTab('phrase');};}
 function signIn(){S.session={at:Date.now()};save();snd('unlock');
 $('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
