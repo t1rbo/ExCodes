@@ -1207,6 +1207,13 @@ async function openAiHub(){
     '<div style="display:flex;gap:8px;margin-top:9px">'+(local?'<button class="mb ok" data-ai-use="'+esc(installed.name)+'">Использовать в редакторе</button><button class="mb" data-ai-bench="'+esc(installed.name)+'">Тест скорости</button>':'<button class="mb '+(i===0?'ok':'')+'" data-ai-pull="'+esc(x.m.id)+'">Установить модель</button>')+
     '<button class="mb" data-ai-copy="'+esc(x.m.id)+'">Копировать pull</button></div></div>';
    }).join('');
+   var onlinePanel=document.createElement('section');
+   onlinePanel.innerHTML='<h4 style="margin:18px 0 6px">Интернет-каталог моделей</h4><div class="cs">Актуальные модели из Hugging Face. Популярность не означает совместимость: ExCodes показывает их отдельно от аппаратных рекомендаций.</div><div class="cs" id="aiHubOnline">Загружаем каталог…</div>';
+   $('#aiHubModels').appendChild(onlinePanel);
+   fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&direction=-1&limit=8',{signal:AbortSignal.timeout(7000)}).then(function(response){if(!response.ok)throw Error('HTTP '+response.status);return response.json();}).then(function(items){
+    var target=$('#aiHubOnline');if(!target)return;
+    target.innerHTML=items.slice(0,8).map(function(item){var id=String(item.id||'');return '<div class="panel" style="padding:9px;margin:6px 0"><b>'+esc(id)+'</b><div class="cs">'+Number(item.downloads||0).toLocaleString('ru-RU')+' загрузок · проверь лицензию, размер и квантование</div><a href="https://huggingface.co/'+encodeURIComponent(id)+'" target="_blank" rel="noopener">Открыть карточку модели ↗</a></div>';}).join('')||'Каталог не вернул моделей';
+   }).catch(function(error){var target=$('#aiHubOnline');if(target)target.textContent='Каталог недоступен: '+String(error)+'. Аппаратная диагностика и локальные рекомендации доступны без него.';});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-pull]')).forEach(function(b){b.onclick=function(){confirm2('Загрузить локальную модель?','Модель '+b.dataset.aiPull+' будет загружена на этот компьютер через подключённый Ollama. Загрузка может занять несколько гигабайт.','Загрузить',function(){pullAiModel(b.dataset.aiPull,b);});};});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-copy]')).forEach(function(b){b.onclick=function(){copy('ollama pull '+b.dataset.aiCopy).then(function(){toast('Команда скопирована','ok');});};});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-use]')).forEach(function(b){b.onclick=function(){S.cfg.model=b.dataset.aiUse;S.cfg.demo=false;updateOllamaUI();saveSoon();if(mC)mC();connect(false);toast('Модель выбрана для редактора','ok');};});
