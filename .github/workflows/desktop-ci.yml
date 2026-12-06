@@ -64,10 +64,11 @@ jobs:
               scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script\s*>', html, re.I | re.S)
               if not scripts:
                   raise SystemExit(f"No inline JavaScript found in {source}")
-              Path(f"/tmp/{source.parent.name}-inline.js").write_text("\n".join(scripts), encoding="utf-8")
+              Path(f"{source.parent.name}-inline-check.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
-          node --check /tmp/ui-inline.js
-          node --check /tmp/web-ide-inline.js
+          node --check ui-inline-check.js
+          node --check web-ide-inline-check.js
+          python3 -c "from pathlib import Path; Path('ui-inline-check.js').unlink(missing_ok=True); Path('web-inline-check.js').unlink(missing_ok=True)"
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
