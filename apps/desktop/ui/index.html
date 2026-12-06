@@ -2152,8 +2152,8 @@ if(o.magic!=='EXC-UNIFIED')throw new Error('bad');S.KEY=k;D=null;signIn();});})
 var t=$('#pin');if(t){t.classList.add('shake');setTimeout(function(){t.classList.remove('shake');},420);}});}
 function ghHTML(){var saved=S.profile&&S.profile.provider==='github'?S.profile:null;
 return '<h2>Вход через GitHub</h2><p class="cs">Персональный токен проверяется прямым запросом к api.github.com — профиль и аватар настоящие. Токен живёт только в памяти вкладки.</p>'+
-(saved?'<div class="oauth"><div class="av">'+(saved.avatar?'<img src="'+esc(saved.avatar)+'" alt="">':esc((saved.name||'G')[0]))+'</div><div style="flex:1;min-width:0"><b>'+esc(saved.name)+'</b><span>@'+esc(saved.login||'')+'</span></div><button class="tb p" id="ghQuick">Войти</button></div>':'')+
-'<label class="fl">Personal access token</label><input class="inp mono" id="ghTok" type="text" placeholder="ghp_…" spellcheck="false">'+
+''+
+'<label class="fl">Personal access token</label><input class="inp mono" id="ghTok" type="password" placeholder="ghp_…" spellcheck="false" autocomplete="off">'+
 '<div class="note">Нужен скоуп <b class="mono">read:user</b>. <a href="https://github.com/settings/tokens/new?scopes=read:user&description=ExCodes" target="_blank" rel="noopener noreferrer">Создать токен →</a></div>'+
 '<div class="row"><button class="tb p big" id="ghGo">Войти по токену</button></div><div id="ghStat"></div>';}
 function bindGh(){
@@ -2185,7 +2185,7 @@ connect(true);setRecon();
 toast('Добро пожаловать, '+((S.profile&&S.profile.name)||'разработчик'),'ok');}
 function lock(keepProfile){S.session=null;S.KEY=null;save();
 $('#app').hidden=true;$('#gate').hidden=false;$('#lockBtn').hidden=true;
-D=null;tab=(S.profile&&S.profile.check)?'phrase':'local';setTab(tab);updateStatus();
+D=null;tab='phrase';setTab(tab);updateStatus();
 if(!keepProfile){snd('err');toast('Vault заблокирован','warn');logAct('auth','Выход / блокировка','warn');}}
 /* ============ events ============ */
 $('#logoBtn').onclick=function(){if(S.session)go('home');else window.scrollTo(0,0);snd('click');};
@@ -2285,7 +2285,7 @@ $('#gateTestN').textContent=totalTests();
 applyCfg();renderLangGrid();renderTree();renderTabs();renderEditor();computeProblems();updateCtx();
 if(innerWidth<=1040){$('#sideClose').style.display='grid';$('#agentClose').style.display='grid';}
 clog('ExCodes Alpha 0.3 запущен · файлов: '+FS.files().length+' · 11 языков · всё в одном файле','ok');
-if(false&&S.session&&S.profile){$('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
+if(S.session&&S.profile&&S.KEY){$('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
 S.view='home';renderRail();switchView();renderHome();
 if(!S.chat.length)S.chat=[{role:'agent',text:'С возвращением! Скажи «исправь», «тесты», «readme», «объясни» или «запусти».'}];
 renderChat();connect(true);setRecon();}
