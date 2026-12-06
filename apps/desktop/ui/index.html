@@ -1475,7 +1475,8 @@ computeProblems();};
 worker.postMessage(src);}
 else{setSb('console');
 if(window.ExCodesDesktop&&window.ExCodesDesktop.isNative&&typeof window.ExCodesDesktop.runSource==='function'){
-if(!window.confirm('ВНИМАНИЕ: программа будет запущена как обычный процесс с правами вашей учётной записи. Сейчас ExCodes не изолирует её от файлов, сети и других ресурсов системы. Запускайте только доверенный код. Продолжить?'))return;\nvar nativePath=S.active,nativeSource=FS.read(S.active);
+if(!window.confirm('ВНИМАНИЕ: программа будет запущена как обычный процесс с правами вашей учётной записи. Сейчас ExCodes не изолирует её от файлов, сети и других ресурсов системы. Запускайте только доверенный код. Продолжить?'))return;
+var nativePath=S.active,nativeSource=FS.read(S.active);
 clog('Запуск отдельного процесса: '+L.n,'info');
 window.ExCodesDesktop.runSource(nativePath,nativeSource).then(function(r){
 (r.stdout||'').split(/\r?\n/).filter(Boolean).slice(0,300).forEach(function(line){clog(line,'info');});
