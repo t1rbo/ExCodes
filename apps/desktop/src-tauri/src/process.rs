@@ -228,3 +228,36 @@ fn unique_suffix() -> u128 {
     ((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()) << 16)
         ^ NEXT.fetch_add(1, Ordering::Relaxed) as u128
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_unsupported_language_extensions() {
+        let error = run_source("example.rb".into(), "puts 'hello'".into()).unwrap_err();
+        assert!(error.contains("поддерживает Python, C и C++"));
+    }
+
+    #[test]
+    fn rejects_oversized_source_before_creating_a_process() {
+        let source = "x".repeat(MAX_SOURCE_BYTES + 1);
+        let error = run_source("example.py".into(), source).unwrap_err();
+        assert!(error.contains("лимит 1 МБ"));
+    }
+
+    #[test]
+    fn python_runs_in_a_separate_process_when_available() {
+        let launcher_available = Command::new("py").args(["-3", "--version"]).output().is_ok()
+            || Command::new("python").arg("--version").output().is_ok();
+        if !launcher_available {
+            return;
+        }
+
+        let result = run_source("hello.py".into(), "print('EXCODES_ALPHA_OK')".into()).unwrap();
+        assert_eq!(result.exit_code, Some(0));
+        assert!(result.stdout.contains("EXCODES_ALPHA_OK"));
+        assert!(!result.timed_out);
+    }
+}
