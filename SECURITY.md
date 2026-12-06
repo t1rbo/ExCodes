@@ -78,3 +78,9 @@ No general-purpose analytics or telemetry call was found in the inspected deskto
 ### CSP readiness
 
 A strict CSP cannot safely be switched on by setting a generic policy alone: the current UI contains a large inline style block and inline script, while also loading remote fonts and making configurable Ollama, GitHub, and Hugging Face requests. A release-grade policy needs a deliberate migration to nonce/hash-authorized scripts and styles (or external local assets), a narrow `connect-src`, and platform testing in Tauri on Windows, macOS, and Linux. Do not use a blanket permissive policy and call it hardened.
+
+
+### Implemented after this audit
+
+- Remote Ollama endpoints now require an explicit per-origin confirmation before the app connects for model discovery, sends chat messages/context, downloads a model, or runs a benchmark. The confirmation explains that prompts and enabled project context are sent to that server. Approval is not persisted across app restarts.
+- This is a user-consent guard, not a network sandbox. It does not prevent malicious DNS/IP routing, compromised local services, or data sharing by a server the user approves.
