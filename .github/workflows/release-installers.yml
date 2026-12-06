@@ -108,7 +108,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p release-output
-          find apps/desktop/src-tauri/target -type f -path '*/bundle/*' \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} release-output/ \;
+          BUNDLE_DIR="apps/desktop/src-tauri/target/release/bundle"
+          find "$BUNDLE_DIR/deb" -maxdepth 1 -type f -name 'ExCodes*.deb' -exec cp {} release-output/ \;
+          find "$BUNDLE_DIR/rpm" -maxdepth 1 -type f -name 'ExCodes*.rpm' -exec cp {} release-output/ \;
+          find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name 'ExCodes*.AppImage' -exec cp {} release-output/ \;
           test -n "$(find release-output -maxdepth 1 -type f -print -quit)"
 
       - name: Upload installer files
