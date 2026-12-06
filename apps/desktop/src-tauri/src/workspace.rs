@@ -1,4 +1,8 @@
+use serde::Serialize;
+use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
+use tauri::State;
 
 /// Resolve an existing workspace entry without allowing absolute paths,
 /// parent traversal, or symlinks to escape the selected workspace root.
@@ -140,4 +144,118 @@ mod tests {
         assert!(resolve_for_write(&root, "missing/file.txt").is_err());
         let _ = fs::remove_dir_all(root);
     }
+}
+
+
+#[derive(Default)]
+pub struct WorkspaceState {
+    root: Mutex<Option<PathBuf>>,
+}
+
+#[derive(Serialize)]
+pub struct WorkspaceEntry {
+    name: String,
+    path: String,
+    kind: String,
+    size: u64,
+}
+
+fn workspace_root(state: &WorkspaceState) -> Result<PathBuf, String> {
+    state.root.lock().map_err(|_| "Workspace lock is unavailable".to_string())?
+        .clone().ok_or_else(|| "Сначала открой папку проекта".to_string())
+}
+
+#[tauri::command]
+pub fn workspace_open_directory(path: String, state: State<'_, WorkspaceState>) -> Result<String, String> {
+    let canonical = PathBuf::from(path).canonicalize()
+        .map_err(|error| format!("Не удалось открыть папку: {error}"))?;
+    if !canonical.is_dir() {
+        return Err("Выбранный путь не является папкой".to_string());
+    }
+    let display = canonical.to_string_lossy().into_owned();
+    *state.root.lock().map_err(|_| "Workspace lock is unavailable".to_string())? = Some(canonical);
+    Ok(display)
+}
+
+#[tauri::command]
+pub fn workspace_close(state: State<'_, WorkspaceState>) -> Result<(), String> {
+    *state.root.lock().map_err(|_| "Workspace lock is unavailable".to_string())? = None;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn workspace_list_directory(path: Option<String>, state: State<'_, WorkspaceState>) -> Result<Vec<WorkspaceEntry>, String> {
+    let root = workspace_root(&state)?;
+    let dir = match path.as_deref() {
+        Some("") | None => root.clone(),
+        Some(relative) => resolve_existing(&root, relative)?,
+    };
+    if !dir.is_dir() { return Err("Указанный путь не является папкой".to_string()); }
+    let mut entries = Vec::new();
+    for item in fs::read_dir(&dir).map_err(|error| format!("Не удалось прочитать папку: {error}"))? {
+        let item = item.map_err(|error| format!("Ошибка чтения элемента: {error}"))?;
+        let file_type = item.file_type().map_err(|error| format!("Не удалось определить тип: {error}"))?;
+        if file_type.is_symlink() { continue; }
+        let metadata = item.metadata().map_err(|error| format!("Не удалось прочитать свойства: {error}"))?;
+        let full = item.path();
+        let relative = full.strip_prefix(&root).map_err(|_| "Путь вышел за пределы workspace".to_string())?;
+        entries.push(WorkspaceEntry {
+            name: item.file_name().to_string_lossy().into_owned(),
+            path: relative.to_string_lossy().replace('\\\\', "/"),
+            kind: if file_type.is_dir() { "dir" } else if file_type.is_file() { "file" } else { "other" }.to_string(),
+            size: if file_type.is_file() { metadata.len() } else { 0 },
+        });
+    }
+    entries.sort_by(|a,b| (a.kind != "dir").cmp(&(b.kind != "dir")).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    Ok(entries)
+}
+
+#[tauri::command]
+pub fn workspace_read_file(path: String, state: State<'_, WorkspaceState>) -> Result<String, String> {
+    let root = workspace_root(&state)?;
+    let target = resolve_existing(&root, &path)?;
+    if !target.is_file() { return Err("Указанный путь не является файлом".to_string()); }
+    let metadata = fs::metadata(&target).map_err(|error| error.to_string())?;
+    if metadata.len() > 5 * 1024 * 1024 { return Err("Файл больше 5 МБ: открытие заблокировано".to_string()); }
+    fs::read_to_string(target).map_err(|error| format!("Не удалось прочитать UTF-8 файл: {error}"))
+}
+
+#[tauri::command]
+pub fn workspace_write_file(path: String, content: String, state: State<'_, WorkspaceState>) -> Result<(), String> {
+    if content.len() > 5 * 1024 * 1024 { return Err("Файл больше 5 МБ: сохранение заблокировано".to_string()); }
+    let root = workspace_root(&state)?;
+    let target = resolve_for_write(&root, &path)?;
+    if target.exists() && !target.is_file() { return Err("Нельзя записать данные в папку".to_string()); }
+    fs::write(target, content).map_err(|error| format!("Не удалось сохранить файл: {error}"))
+}
+
+#[tauri::command]
+pub fn workspace_create_entry(path: String, kind: String, state: State<'_, WorkspaceState>) -> Result<(), String> {
+    let root = workspace_root(&state)?;
+    let target = resolve_for_write(&root, &path)?;
+    if target.exists() { return Err("Файл или папка уже существует".to_string()); }
+    match kind.as_str() {
+        "file" => fs::write(target, "").map_err(|error| error.to_string()),
+        "dir" => fs::create_dir(target).map_err(|error| error.to_string()),
+        _ => Err("Неизвестный тип элемента".to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn workspace_rename_entry(from: String, to: String, state: State<'_, WorkspaceState>) -> Result<(), String> {
+    let root = workspace_root(&state)?;
+    let source = resolve_existing(&root, &from)?;
+    let target = resolve_for_write(&root, &to)?;
+    if target.exists() { return Err("Целевой файл или папка уже существует".to_string()); }
+    fs::rename(source, target).map_err(|error| format!("Не удалось переименовать: {error}"))
+}
+
+#[tauri::command]
+pub fn workspace_delete_entry(path: String, state: State<'_, WorkspaceState>) -> Result<(), String> {
+    let root = workspace_root(&state)?;
+    if path.trim().is_empty() { return Err("Нельзя удалить корень workspace".to_string()); }
+    let target = resolve_existing(&root, &path)?;
+    if target == root { return Err("Нельзя удалить корень workspace".to_string()); }
+    if target.is_dir() { fs::remove_dir_all(target) } else { fs::remove_file(target) }
+        .map_err(|error| format!("Не удалось удалить: {error}"))
 }
