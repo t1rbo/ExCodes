@@ -142,3 +142,37 @@ pub fn install(id: &str) -> Result<String, String> {
 
     Ok(String::from_utf8_lossy(&output.stdout).lines().last().unwrap_or("Установка завершена.").to_string())
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_catalog_has_stable_supported_ids() {
+        let catalog = catalog();
+        let ids: Vec<&str> = catalog.iter().map(|runtime| runtime.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec!["python", "c", "cpp", "javascript", "typescript", "java", "csharp", "go", "rust"]
+        );
+    }
+
+    #[test]
+    fn unknown_runtime_is_rejected_before_package_manager_execution() {
+        let error = install("not-a-runtime").unwrap_err();
+        assert!(error.contains("Неизвестный идентификатор"));
+    }
+
+    #[test]
+    fn package_mapping_rejects_unknown_runtime() {
+        assert!(package_for("not-a-runtime").is_err());
+    }
+
+    #[test]
+    fn runtime_candidates_are_never_empty_for_supported_ids() {
+        for id in ["python", "c", "cpp", "javascript", "typescript", "java", "csharp", "go", "rust"] {
+            assert!(!candidates(id).is_empty(), "missing executable candidates for {id}");
+        }
+    }
+}
