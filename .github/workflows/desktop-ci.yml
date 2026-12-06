@@ -61,10 +61,10 @@ jobs:
           import re
           for source in [Path("apps/desktop/ui/index.html"), Path("web-ide/index.html")]:
               html = source.read_text(encoding="utf-8")
-              scripts = re.findall(r'<script(?![^>]*\\bsrc=)[^>]*>(.*?)</script\\s*>', html, re.I | re.S)
+              scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script\s*>', html, re.I | re.S)
               if not scripts:
                   raise SystemExit(f"No inline JavaScript found in {source}")
-              Path(f"/tmp/{source.parent.name}-inline.js").write_text("\\n".join(scripts), encoding="utf-8")
+              Path(f"/tmp/{source.parent.name}-inline.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/ui-inline.js
           node --check /tmp/web-ide-inline.js
