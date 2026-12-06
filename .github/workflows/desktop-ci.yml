@@ -63,3 +63,6 @@ jobs:
 
       - name: Check desktop application and compile native C Core
         run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      - name: Test native process runner
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
