@@ -1135,7 +1135,7 @@ else{clog(e.data.error,'err');snd('err');toast('Ошибка: '+e.data.error,'er
 computeProblems();};
 worker.postMessage(src);}
 else{setSb('console');
-if(window.ExCodesDesktop&&typeof window.ExCodesDesktop.runSource==='function'){
+if(window.ExCodesDesktop&&window.ExCodesDesktop.isNative&&typeof window.ExCodesDesktop.runSource==='function'){
 var nativePath=S.active,nativeSource=FS.read(S.active);
 clog('Запуск отдельного процесса: '+L.n,'info');
 window.ExCodesDesktop.runSource(nativePath,nativeSource).then(function(r){
