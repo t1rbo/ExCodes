@@ -40,17 +40,19 @@ pub fn resolve_for_write(root: &Path, relative: &str) -> Result<PathBuf, String>
     }
 
     let candidate = canonical_parent.join(file_name);
-    if candidate.exists() {
-        let canonical_candidate = candidate
-            .canonicalize()
-            .map_err(|error| format!("Cannot resolve workspace entry: {error}"))?;
-        if !canonical_candidate.starts_with(&canonical_root) {
-            return Err("Workspace path escapes the selected root".to_string());
+    match std::fs::symlink_metadata(&candidate) {
+        Ok(_) => {
+            let canonical_candidate = candidate
+                .canonicalize()
+                .map_err(|error| format!("Cannot resolve workspace entry: {error}"))?;
+            if !canonical_candidate.starts_with(&canonical_root) {
+                return Err("Workspace path escapes the selected root".to_string());
+            }
+            Ok(canonical_candidate)
         }
-        return Ok(canonical_candidate);
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(candidate),
+        Err(error) => Err(format!("Cannot inspect workspace entry: {error}")),
     }
-
-    Ok(candidate)
 }
 
 fn validate_relative(relative: &str) -> Result<PathBuf, String> {
