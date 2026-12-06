@@ -1280,6 +1280,7 @@ async function openNativeWorkspace(path){
   await loadDir('');
   after();go('ide');toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
 }
+function nativeMutate(name,args){return nativeWorkspaceRoot?nativeInvoke(name,args):Promise.resolve();}
 var nativeSaveTimer=null;
 function scheduleNativeSave(path,content){
   if(!nativeWorkspaceRoot)return;
@@ -1368,23 +1369,23 @@ updateStatus();updateBulk();renderViews();}
 function remap(a,b){S.tabs=S.tabs.map(function(t){return t===a?b:(t.indexOf(a+'/')===0?b+t.slice(a.length):t);});
 if(S.active===a)S.active=b;else if(S.active&&S.active.indexOf(a+'/')===0)S.active=b+S.active.slice(a.length);
 var o={};Object.keys(S.open).forEach(function(k){o[k===a?b:(k.indexOf(a+'/')===0?b+k.slice(a.length):k)]=S.open[k];});S.open=o;}
-function moveNode(src,dir){var name=src.split('/').pop(),target=dir?dir+'/'+name:name;
+async function moveNode(src,dir){var name=src.split('/').pop(),target=dir?dir+'/'+name:name;
 if(target===src){toast('Уже здесь','warn');return;}
 if(dir&&(dir===src||dir.indexOf(src+'/')===0)){toast('Нельзя внутрь себя','err');snd('err');return;}
 if(FS.get(target)){toast('Цель существует','err');snd('err');return;}
-FS.snap();var r=FS.rename(src,target);if(r!==OK){FS.undo();toast('Ошибка перемещения','err');snd('err');return;}
+try{await nativeMutate('workspace_rename_entry',{from:src,to:target});}catch(err){toast('Ошибка перемещения на диске: '+String(err),'err');return;}FS.snap();var r=FS.rename(src,target);if(r!==OK){FS.undo();toast('Ошибка перемещения','err');snd('err');return;}
 remap(src,target);clog('move '+src+' → '+target,'ok');snd('ok');after();}
-function newFile(dir){var f=LANGS.find(function(x){return x.id===S.lang;})||LANGS.at(0);ask('Новый файл'+(dir?' в '+dir:''),(dir?dir+'/new':'src/new')+f.ext,function(v){if(!v)return'Введите путь';if(FS.get(v))return'Уже существует';return null;},function(v){
-FS.snap();var r=FS.write(v,'',true);if(r===OK){openFile(v);clog('create_file '+v,'ok');snd('ok');after();logAct('edit','Создан файл '+v,'info');}else{FS.undo();toast('Ошибка','err');}});}
-function newDir(){ask('Новая папка','docs',function(v){if(!v)return'Введите путь';if(FS.get(v))return'Уже существует';return null;},function(v){
-FS.snap();var r=FS.mkdir(v,true);if(r===OK){S.open[v]=true;clog('create_folder '+v,'ok');snd('ok');after();}else{FS.undo();toast('Ошибка','err');}});}
+function newFile(dir){var f=LANGS.find(function(x){return x.id===S.lang;})||LANGS.at(0);ask('Новый файл'+(dir?' в '+dir:''),(dir?dir+'/new':'src/new')+f.ext,function(v){if(!v)return'Введите путь';if(FS.get(v))return'Уже существует';return null;},async function(v){
+try{await nativeMutate('workspace_create_entry',{path:v,kind:'file'});}catch(err){toast('Не удалось создать файл на диске: '+String(err),'err');return;}FS.snap();var r=FS.write(v,'',true);if(r===OK){openFile(v);clog('create_file '+v,'ok');snd('ok');after();logAct('edit','Создан файл '+v,'info');}else{FS.undo();toast('Ошибка','err');}});}
+function newDir(){ask('Новая папка','docs',function(v){if(!v)return'Введите путь';if(FS.get(v))return'Уже существует';return null;},async function(v){
+try{await nativeMutate('workspace_create_entry',{path:v,kind:'dir'});}catch(err){toast('Не удалось создать папку на диске: '+String(err),'err');return;}FS.snap();var r=FS.mkdir(v,true);if(r===OK){S.open[v]=true;clog('create_folder '+v,'ok');snd('ok');after();}else{FS.undo();toast('Ошибка','err');}});}
 function renameNode(p){ask('Переименовать: '+p,p.split('/').pop(),function(v){if(!v)return'Введите имя';
-var a=p.split('/');a.pop();a.push(v);var j=a.join('/');if(j!==p&&FS.get(j))return'Уже существует';return null;},function(v){
-var a=p.split('/');a.pop();a.push(v);var j=a.join('/');FS.snap();var r=FS.rename(p,j);
+var a=p.split('/');a.pop();a.push(v);var j=a.join('/');if(j!==p&&FS.get(j))return'Уже существует';return null;},async function(v){
+var a=p.split('/');a.pop();a.push(v);var j=a.join('/');try{await nativeMutate('workspace_rename_entry',{from:p,to:j});}catch(err){toast('Не удалось переименовать на диске: '+String(err),'err');return;}FS.snap();var r=FS.rename(p,j);
 if(r===OK){remap(p,j);clog('rename '+p+' → '+j,'ok');snd('ok');after();}else{FS.undo();toast('Ошибка','err');}},'Переименовать');}
 function delNode(p){var n=FS.get(p);if(!n)return;
-confirm2('Удалить '+p+'?',(n.type==='dir'?'Папка и всё содержимое.':'Файл.')+' Можно откатить.','Удалить',function(){
-FS.snap();var r=FS.rm(p);if(r!==OK){FS.undo();toast('Ошибка','err');return;}
+confirm2('Удалить '+p+'?',(n.type==='dir'?'Папка и всё содержимое.':'Файл.')+' Можно откатить.','Удалить',async function(){
+try{await nativeMutate('workspace_delete_entry',{path:p});}catch(err){toast('Не удалось удалить на диске: '+String(err),'err');return;}FS.snap();var r=FS.rm(p);if(r!==OK){FS.undo();toast('Ошибка','err');return;}
 S.tabs=S.tabs.filter(function(t){return t!==p&&t.indexOf(p+'/')!==0;});
 if(S.active===p||(S.active||'').indexOf(p+'/')===0)S.active=S.tabs[S.tabs.length-1]||null;
 delete S.sel[p];clog('delete_node '+p,'warn');snd('err');after();logAct('edit','Удалено: '+p,'warn');
