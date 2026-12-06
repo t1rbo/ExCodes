@@ -46,3 +46,35 @@ We must not yet claim:
 - zero network transmission in every feature;
 - complete protection against data leakage;
 - a security-audited or certified application.
+
+
+## Source audit: desktop UI data and network flows (2026-12-06)
+
+### Local persistence observed
+
+The desktop UI currently stores a JSON state object under `excodes.unified.v3` in `localStorage`. The saved object includes configuration, profile metadata, the in-memory VFS, open tabs, views, project records, recent chat messages, and activity history.
+
+The Vault uses Web Crypto PBKDF2-SHA-256 (310,000 iterations) to derive an AES-GCM key and AES-GCM to encrypt objects. The inspected save path does not encrypt the complete `localStorage` state object. Therefore source files in the VFS, chat history, profile metadata, and activity records may remain in plaintext in the local application storage. Do not describe all workspace data as encrypted. The separate encrypted-project flow needs a deeper audit of every create, save, export, and restore path.
+
+### Outbound network destinations observed
+
+- `https://huggingface.co/api/models`: retrieves public model catalogue metadata.
+- `https://api.github.com/user`: validates a user-supplied GitHub personal access token and retrieves public profile fields.
+- Configurable Ollama base URL (default `http://127.0.0.1:11434`): `/api/tags`, `/api/chat`, `/api/generate`, and `/api/pull`. Chat requests include the configured model and conversation messages; the IDE builds context from project files when context is enabled. If a user configures a non-local Ollama endpoint, prompts and included project context can leave the device.
+- Font files are loaded from `cdn.jsdelivr.net` using CSS @font-face declarations.
+- GitHub and Hugging Face links also open external websites when clicked.
+
+No general-purpose analytics or telemetry call was found in the inspected desktop UI source. This is a scoped source inspection, not proof that no other bundled component or runtime dependency makes network requests.
+
+### Immediate privacy requirements
+
+1. Keep Ollama on loopback by default and clearly warn/require explicit confirmation before sending prompts or project context to a non-loopback endpoint.
+2. Make context sharing visible before the first request and offer a way to disable project-file context.
+3. Encrypt sensitive local state at rest or stop persisting sensitive fields in plaintext. Never persist the Vault passphrase or derived key.
+4. Separate the encrypted Vault payload from ordinary preferences and non-sensitive UI state.
+5. Provide an accurate network/privacy notice listing each destination, purpose, and data category.
+6. Bundle fonts locally for an offline desktop release, or document the CDN request and provide a clear offline fallback.
+
+### CSP readiness
+
+A strict CSP cannot safely be switched on by setting a generic policy alone: the current UI contains a large inline style block and inline script, while also loading remote fonts and making configurable Ollama, GitHub, and Hugging Face requests. A release-grade policy needs a deliberate migration to nonce/hash-authorized scripts and styles (or external local assets), a narrow `connect-src`, and platform testing in Tauri on Windows, macOS, and Linux. Do not use a blanket permissive policy and call it hardened.
