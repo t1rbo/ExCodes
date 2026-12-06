@@ -1026,7 +1026,7 @@ async function openAiHub(){
   try{
    var p=await browserProbe();
    var base=$('#burl')?$('#burl').value:'http://127.0.0.1:11434',localModels=[],ollamaError=null;
-   try{var resp=await fetch(base.replace(/\\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)});if(!resp.ok)throw Error('HTTP '+resp.status);var tags=await resp.json();localModels=tags.models||[];}catch(e){ollamaError=String(e);}
+   try{var resp=await fetch(base.replace(/\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)});if(!resp.ok)throw Error('HTTP '+resp.status);var tags=await resp.json();localModels=tags.models||[];}catch(e){ollamaError=String(e);}
    var device=p.mobile?'Мобильное устройство':'Компьютер / планшет';
    $('#aiHubStatus').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+
     '<div><div class="cs">Устройство</div><b>'+device+'</b><div class="cs">'+(navigator.platform||'Платформа скрыта')+'</div></div>'+
