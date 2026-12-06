@@ -1,0 +1,120 @@
+use serde::Serialize;
+use std::{fs, process::Command, time::{Duration, Instant}};
+
+#[derive(Serialize)]
+pub struct AiDiagnostics {
+    pub cpu_model: String,
+    pub logical_cores: usize,
+    pub memory_bandwidth_gbps: Option<f64>,
+    pub bandwidth_method: String,
+    pub gpu_name: Option<String>,
+    pub gpu_vram_total_mb: Option<u64>,
+    pub gpu_vram_free_mb: Option<u64>,
+    pub gpu_vendor: Option<String>,
+    pub gpu_detection: String,
+}
+
+fn first_line(value: &str) -> Option<String> {
+    value.lines().map(str::trim).find(|line| !line.is_empty()).map(str::to_string)
+}
+
+fn command_output(program: &str, args: &[&str]) -> Option<String> {
+    let output = Command::new(program).args(args).output().ok()?;
+    if !output.status.success() { return None; }
+    first_line(&String::from_utf8_lossy(&output.stdout))
+}
+
+fn cpu_model() -> String {
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(data) = fs::read_to_string("/proc/cpuinfo") {
+            if let Some(line) = data.lines().find(|line| line.starts_with("model name") || line.starts_with("Hardware")) {
+                if let Some((_, value)) = line.split_once(':') { return value.trim().to_string(); }
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(value) = command_output("sysctl", &["-n", "machdep.cpu.brand_string"]) { return value; }
+        if let Some(value) = command_output("sysctl", &["-n", "hw.model"]) { return value; }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(value) = command_output("powershell", &["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)"]) { return value; }
+    }
+    "Не удалось определить модель процессора".into()
+}
+
+// Measures a bounded sequential copy workload. This is a practical memory-copy
+// throughput indicator, not a DIMM specification or a guaranteed LLM token rate.
+fn measure_copy_bandwidth() -> Option<f64> {
+    const MIB: usize = 1024 * 1024;
+    const SIZE: usize = 32 * MIB;
+    const PASSES: usize = 8;
+    let source = vec![0x5a_u8; SIZE];
+    let mut target = vec![0_u8; SIZE];
+    let started = Instant::now();
+    for _ in 0..PASSES {
+        target.copy_from_slice(std::hint::black_box(&source));
+        std::hint::black_box(&target);
+    }
+    let elapsed = started.elapsed().as_secs_f64();
+    if elapsed <= 0.0 { return None; }
+    let bytes = (SIZE as f64) * (PASSES as f64) * 2.0;
+    Some((bytes / elapsed) / 1_000_000_000.0)
+}
+
+fn nvidia_gpu() -> Option<(String, u64, u64)> {
+    let output = Command::new("nvidia-smi")
+        .args(["--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"])
+        .output().ok()?;
+    if !output.status.success() { return None; }
+    let line = first_line(&String::from_utf8_lossy(&output.stdout))?;
+    let mut fields = line.split(',').map(str::trim);
+    let name = fields.next()?.to_string();
+    let total = fields.next()?.parse::<u64>().ok()?;
+    let free = fields.next()?.parse::<u64>().ok()?;
+    Some((name, total, free))
+}
+
+fn amd_gpu() -> Option<(String, u64, u64)> {
+    #[cfg(target_os = "linux")]
+    {
+        let name = fs::read_to_string("/sys/class/drm/card0/device/product_name").ok()
+            .and_then(|v| first_line(&v)).unwrap_or_else(|| "AMD GPU".into());
+        let total = fs::read_to_string("/sys/class/drm/card0/device/mem_info_vram_total").ok()?.trim().parse::<u64>().ok()? / (1024 * 1024);
+        let free = fs::read_to_string("/sys/class/drm/card0/device/mem_info_vram_used").ok()?.trim().parse::<u64>().ok()?;
+        return Some((name, total, total.saturating_sub(free / (1024 * 1024))));
+    }
+    #[cfg(not(target_os = "linux"))]
+    { None }
+}
+
+pub fn collect() -> AiDiagnostics {
+    let logical_cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let gpu = nvidia_gpu().map(|g| (g, "NVIDIA".to_string()))
+        .or_else(|| amd_gpu().map(|g| (g, "AMD".to_string())));
+    let (gpu_name, gpu_vram_total_mb, gpu_vram_free_mb, gpu_vendor, gpu_detection) = match gpu {
+        Some(((name, total, free), vendor)) => (Some(name), Some(total), Some(free), Some(vendor), "Дискретная VRAM измерена через драйвер".to_string()),
+        None => {
+            #[cfg(target_os = "macos")]
+            {
+                let name = command_output("system_profiler", &["SPDisplaysDataType"]);
+                (name, None, None, None, "Apple Silicon может использовать общую память; отдельная свободная VRAM не измерена".to_string())
+            }
+            #[cfg(not(target_os = "macos"))]
+            (None, None, None, None, "Совместимый адаптер VRAM не найден; неизвестно не означает 0 МБ".to_string())
+        }
+    };
+    AiDiagnostics {
+        cpu_model: cpu_model(),
+        logical_cores,
+        memory_bandwidth_gbps: measure_copy_bandwidth(),
+        bandwidth_method: "Тест последовательного копирования 32 MiB × 8; ориентир пропускной способности, не спецификация RAM".into(),
+        gpu_name,
+        gpu_vram_total_mb,
+        gpu_vram_free_mb,
+        gpu_vendor,
+        gpu_detection,
+    }
+}
