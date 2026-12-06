@@ -1172,17 +1172,20 @@ async function openAiHub(){
    '<div><div class="cs">Пропускная способность</div><b>'+(bw==null?'Не измерена':bw.toFixed(1)+' GB/s')+'</b><div class="cs">'+esc(d.bandwidth_method||'')+'</div></div>'+
    '<div><div class="cs">GPU / VRAM</div><b>'+esc(d.gpu_name||'Не определена')+'</b><div class="cs">'+(vram==null?esc(d.gpu_detection):vram.toFixed(1)+' ГБ свободно · '+Number(d.gpu_vram_total_mb/1024).toFixed(1)+' ГБ всего')+'</div></div>'+
    '</div><div class="cs" style="margin-top:10px">Диск: '+(hw.disk_available_mb?(hw.disk_available_mb/1024).toFixed(1)+' ГБ свободно':'неизвестно')+' · Архитектура: '+esc(hw.architecture)+' </div>';
-  var available=ram||total*.65;
+  var memoryKnown=ram>0;
+  var available=ram;
   var ranked=AI_HUB_MODELS.map(function(m){
    var e=aiModelEstimate(m),fits=available>=e.minimum,good=available>=e.recommended;
    var gpuFit=vram==null?null:(vram>=e.weights+1.5);
    var score=(fits?50:0)+(good?25:0)+(gpuFit===true?20:gpuFit===null?0:-15)+(bw?Math.min(5,bw/10):0);
    return {m:m,e:e,fits:fits,good:good,gpuFit:gpuFit,score:score};
-  }).sort(function(a,b){return Number(b.fits)-Number(a.fits)||a.m.params-b.m.params;});
+  }).sort(function(a,b){return Number(b.fits)-Number(a.fits)||Number(b.good)-Number(a.good)||b.score-a.score||a.m.params-b.m.params;});
   var feasible=ranked.filter(function(x){return x.fits;});
   var noFit=!feasible.length;
   var pool=feasible.length?feasible:[ranked[0]];
-  var fastestId=pool[0].m.id,balancedId=pool[Math.floor((pool.length-1)/2)].m.id,strongestId=pool[pool.length-1].m.id;
+  var fastestId=pool.slice().sort(function(a,b){return a.m.params-b.m.params;})[0].m.id;
+  var balancedId=pool.slice().sort(function(a,b){return b.score-a.score;})[0].m.id;
+  var strongestId=pool.slice().sort(function(a,b){return b.m.params-a.m.params;})[0].m.id;
   var localModels=[];
   var base=$('#burl')?$('#burl').value:'http://127.0.0.1:11434';
   fetch(base.replace(/\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)}).then(function(r){if(!r.ok)throw Error('offline');return r.json();}).then(function(j){
@@ -1192,10 +1195,10 @@ async function openAiHub(){
   function paintModels(){
    $('#aiHubModels').innerHTML='<h4 style="margin:12px 0 6px">Рекомендации моделей</h4><div class="cs">Оценка памяти приблизительная для Q4-подобного квантования; фактический размер и требования зависят от тега, runtime и контекста. Совместимость с неизвестной VRAM не считается подтверждённой.</div>'+
    ranked.map(function(x,i){
-    var installed=localModels.find(function(n){return n.name===x.m.id||n.name.indexOf(x.m.id.split(':')[0]+':')===0;});
+    var installed=localModels.find(function(n){return n.name===x.m.id;});
     var local=!!installed;
-    var role=noFit?'Самый лёгкий вариант · ОЗУ мало':pool.length===1?'Единственный подходящий вариант':(x.m.id===fastestId?'Самая быстрая':x.m.id===balancedId?'Оптимальный баланс':x.m.id===strongestId?'Максимум качества':'Дополнительный вариант');
-    var state=local?'Уже установлена':(x.fits?(x.good?'Подходит':'Запустится с ограничениями'):'ОЗУ может быть недостаточно');
+    var role=!memoryKnown?'ОЗУ не определена · совместимость не подтверждена':noFit?'Самый лёгкий вариант · ОЗУ может не хватить':pool.length===1?'Единственный подходящий вариант':(x.m.id===fastestId?'Самая быстрая из подходящих':x.m.id===balancedId?'Лучший расчётный баланс':x.m.id===strongestId?'Максимум качества из подходящих':'Дополнительный вариант');
+    var state=local?'Уже установлена':(!memoryKnown?'Совместимость не подтверждена':x.fits?(x.good?'Подходит по оценке':'Запустится с ограничениями'):'ОЗУ может быть недостаточно');
     var badge=local?'ok':(x.fits?'ok':'warn');
     var cpuRoof=bw&&x.e.weights>0?(bw/x.e.weights).toFixed(1):null;
     var actual=installed?'Установлено: '+(installed.size/1073741824).toFixed(2)+' ГБ · '+((installed.details&&installed.details.quantization_level)||'квантование неизвестно')+' · '+((installed.details&&installed.details.parameter_size)||''):'Оценка весов: ~'+x.e.weights+' ГБ · минимум с запасом: ~'+x.e.minimum+' ГБ · рекомендуется: ~'+x.e.recommended+' ГБ';
