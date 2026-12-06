@@ -111,7 +111,7 @@ pub fn install(id: &str) -> Result<String, String> {
         if manager == "apt-get" {
             let mut full = vec!["apt-get".to_string()];
             full.extend(args.drain(..).map(str::to_string));
-            ("sudo".to_string(), full)
+            ("pkexec".to_string(), full)
         } else { (manager.to_string(), args.iter().map(|x| x.to_string()).collect()) }
     };
 
