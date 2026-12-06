@@ -6,6 +6,7 @@ use std::os::raw::{c_char, c_int};
 use tauri::Manager;
 
 mod process;
+mod runtime;
 
 #[repr(C)]
 struct CoreInfo {
@@ -154,6 +155,16 @@ fn run_native(path: String, source: String) -> Result<process::RunResult, String
     process::run_source(path, source)
 }
 
+#[tauri::command]
+fn runtime_catalog() -> Vec<runtime::RuntimeInfo> {
+    runtime::catalog()
+}
+
+#[tauri::command]
+fn install_runtime(id: String) -> Result<String, String> {
+    runtime::install(&id)
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|_app| {
@@ -171,7 +182,9 @@ fn main() {
             core_status,
             hardware_probe,
             language_catalog,
-            run_native
+            run_native,
+            runtime_catalog,
+            install_runtime
         ])
         .run(tauri::generate_context!())
         .expect("failed to run ExCodes Desktop");
