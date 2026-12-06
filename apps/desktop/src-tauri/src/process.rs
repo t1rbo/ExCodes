@@ -10,7 +10,7 @@ use std::{
 };
 
 const MAX_SOURCE_BYTES: usize = 1_048_576;
-const MAX_OUTPUT_BYTES: usize = 262_144;
+const MAX_OUTPUT_BYTES: usize = 131_072;
 const RUN_TIMEOUT: Duration = Duration::from_secs(12);
 const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -67,6 +67,15 @@ fn collect_output(child: &mut Child, timeout: Duration) -> Result<(ExitStatus, S
             Some(status) => break status,
             None if started.elapsed() >= timeout => {
                 timed_out = true;
+                #[cfg(windows)]
+                {
+                    let pid = child.id().to_string();
+                    let _ = Command::new("taskkill")
+                        .args(["/PID", pid.as_str(), "/T", "/F"])
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status();
+                }
                 let _ = child.kill();
                 break child.wait().map_err(|e| format!("Cannot stop timed-out process: {e}"))?;
             }
@@ -203,7 +212,7 @@ pub fn run_source(path: String, source: String) -> Result<RunResult, String> {
             return Ok(result("compile", Some(compile_code), compile_out, compile_err, started, compile_timeout, compile_truncated));
         }
 
-        let executable = if cfg!(windows) { output_file } else { output_file };
+        let executable = output_file;
         let (code, stdout, stderr, timed_out, truncated) =
             run_command(executable.to_string_lossy().as_ref(), &[], &run_dir, RUN_TIMEOUT)?;
         Ok(result("run", Some(code), format!("{compile_out}{stdout}"), format!("{compile_err}{stderr}"), started, timed_out, compile_truncated || truncated))
