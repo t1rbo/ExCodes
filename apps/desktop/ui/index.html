@@ -1117,6 +1117,23 @@ async function pullAiModel(modelId,button){
  }catch(e){aiPullController=null;if(e.name==='AbortError')toast('Загрузка отменена','warn');else toast('Не удалось загрузить модель: '+String(e)+' · проверь Ollama и CORS','err');button.disabled=false;button.textContent='Повторить загрузку';}
 }
 
+async function benchmarkAiModel(modelId,button){
+ var base=($('#burl')?$('#burl').value:'http://127.0.0.1:11434').replace(/\/+$/,'');
+ button.disabled=true;button.textContent='Тестирование…';
+ try{
+  var response=await fetch(base+'/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:modelId,prompt:'Write a short JavaScript function that checks whether a string is a palindrome. Include only code.',stream:false,options:{temperature:0,num_predict:64},keep_alive:'1m'}),signal:AbortSignal.timeout(180000)});
+  if(!response.ok)throw new Error('Ollama HTTP '+response.status);
+  var result=await response.json();
+  if(!result.eval_count||!result.eval_duration)throw new Error('Ollama не вернула статистику генерации');
+  var speed=result.eval_count/(result.eval_duration/1e9);
+  var load=(result.load_duration||0)/1e9;
+  button.textContent=speed.toFixed(1)+' ток/с';
+  button.disabled=false;
+  toast(modelId+': '+speed.toFixed(1)+' токенов/с · загрузка '+load.toFixed(1)+' с','ok');
+  if(typeof clog==='function')clog('AI Hub benchmark '+modelId+': '+speed.toFixed(1)+' tokens/s; load '+load.toFixed(1)+' s','ai');
+ }catch(e){button.disabled=false;button.textContent='Повторить тест';toast('Тест не выполнен: '+String(e)+' · проверь Ollama/CORS','err');}
+}
+
 var AI_HUB_MODELS=[
  {id:'qwen3.5:0.8b',name:'Qwen 3.5 · 0.8B',params:0.8,kind:'Лёгкая модель',ctx:8192},
  {id:'qwen3.5:2b',name:'Qwen 3.5 · 2B',params:2,kind:'Быстрые повседневные задачи',ctx:16384},
@@ -1175,15 +1192,17 @@ async function openAiHub(){
     var local=!!installed;
     var state=local?'Уже установлена':(x.fits?(x.good?'Подходит':'Запустится с ограничениями'):'ОЗУ может быть недостаточно');
     var badge=local?'ok':(x.fits?'ok':'warn');
+    var cpuRoof=bw&&x.e.weights>0?(bw/x.e.weights).toFixed(1):null;
     var actual=installed?'Установлено: '+(installed.size/1073741824).toFixed(2)+' ГБ · '+((installed.details&&installed.details.quantization_level)||'квантование неизвестно')+' · '+((installed.details&&installed.details.parameter_size)||''):'Оценка весов: ~'+x.e.weights+' ГБ · минимум с запасом: ~'+x.e.minimum+' ГБ · рекомендуется: ~'+x.e.recommended+' ГБ';
     return '<div class="panel" style="padding:12px;margin:8px 0"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><b>'+esc(x.m.name)+'</b><div class="cs">'+esc(x.m.kind)+' · контекст до '+x.m.ctx.toLocaleString('ru-RU')+'</div></div><span class="lv '+badge+'">'+state+'</span></div>'+
     '<div class="cs" style="margin-top:7px">'+esc(actual)+'</div><div class="cs">VRAM: '+(x.gpuFit===null?'неизвестно':x.gpuFit?'может поместиться с учётом резерва':'полная GPU-загрузка маловероятна')+'</div>'+
-    '<div style="display:flex;gap:8px;margin-top:9px">'+(local?'<button class="mb ok" data-ai-use="'+esc(x.m.id)+'">Использовать в редакторе</button>':'<button class="mb '+(i===0?'ok':'')+'" data-ai-pull="'+esc(x.m.id)+'">Установить модель</button>')+
+    '<div style="display:flex;gap:8px;margin-top:9px">'+(local?'<button class="mb ok" data-ai-use="'+esc(installed.name)+'">Использовать в редакторе</button><button class="mb" data-ai-bench="'+esc(installed.name)+'">Тест скорости</button>':'<button class="mb '+(i===0?'ok':'')+'" data-ai-pull="'+esc(x.m.id)+'">Установить модель</button>')+
     '<button class="mb" data-ai-copy="'+esc(x.m.id)+'">Копировать pull</button></div></div>';
    }).join('');
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-pull]')).forEach(function(b){b.onclick=function(){confirm2('Загрузить локальную модель?','Модель '+b.dataset.aiPull+' будет загружена на этот компьютер через подключённый Ollama. Загрузка может занять несколько гигабайт.','Загрузить',function(){pullAiModel(b.dataset.aiPull,b);});};});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-copy]')).forEach(function(b){b.onclick=function(){copy('ollama pull '+b.dataset.aiCopy).then(function(){toast('Команда скопирована','ok');});};});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-use]')).forEach(function(b){b.onclick=function(){S.cfg.model=b.dataset.aiUse;S.cfg.demo=false;updateOllamaUI();saveSoon();if(mC)mC();connect(false);toast('Модель выбрана для редактора','ok');};});
+   Array.prototype.slice.call(document.querySelectorAll('[data-ai-bench]')).forEach(function(b){b.onclick=function(){confirm2('Проверить скорость модели?','ExCodes отправит короткий тестовый запрос локальному Ollama, измерит генерацию токенов и время загрузки модели. Возможна высокая нагрузка на ПК.','Запустить тест',function(){benchmarkAiModel(b.dataset.aiBench,b);});};});
   }
  }
  $('#aiHubRescan').onclick=scan;
