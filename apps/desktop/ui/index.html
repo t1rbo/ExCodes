@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ExCodes Desktop — Alpha 0.1</title>
-<meta name="description" content="ExCodes: 11 языков, Sandbox, Vault AES-256, 46 тестов, Ollama-агент. Один файл — бесплатно.">
+<meta name="description" content="ExCodes: среда разработки, Vault, тесты и локальный AI Hub.">
 <style>
 @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.woff2') format('woff2')}
 @font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-600-normal.woff2') format('woff2')}
@@ -631,7 +631,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <div class="sp"></div>
 <button class="tb p" id="aiHubBtn" title="ExCodes AI Hub"><span class="lbl">AI Hub</span></button>
 <button class="tb" id="runtimeBtn" title="Менеджер языков"><span class="lbl">Языки</span></button>
-<button class="tb g" id="runBtn" title="Запуск в Sandbox (Ctrl+Enter)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Запуск</span></button>
+<button class="tb g" id="runBtn" title="Запуск программы (Ctrl+Enter) — выполняется с правами пользователя"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="lbl">Запуск</span></button>
 <button class="tb p" id="testBtn" title="Прогнать тесты (Ctrl+T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span class="lbl">Тесты</span></button>
 <button class="tb" id="pubBtn" title="Публикация"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5m0 0-6 6m6-6 6 6"/><path d="M4 21h16"/></svg><span class="lbl">Публикация</span></button>
 <button class="tb i" id="undoBtn" title="Откат (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
@@ -647,9 +647,9 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <div class="gw">
 <span class="badge"><span class="led"></span>Один HTML-файл · 11 языков · бесплатно</span>
 <h1>Всё в одном.<br><em>Ничего не платишь.</em></h1>
-<p class="lead">Редактор, песочница, зашифрованное хранилище, лаборатория тестов и ИИ-агент — собраны в один файл. Открывается двойным кликом, публикуется на GitHub Pages бесплатно.</p>
+<p class="lead">Редактор, хранилище, лаборатория тестов и ИИ-агент — собраны в один файл. Открывается двойным кликом, публикуется на GitHub Pages бесплатно.</p>
 <div class="mods">
-<div class="mod"><div class="ic" style="background:linear-gradient(135deg,var(--pr),var(--mg))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg></div><b>IDE + Sandbox</b><span>11 языков, запуск JS, превью</span></div>
+<div class="mod"><div class="ic" style="background:linear-gradient(135deg,var(--pr),var(--mg))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg></div><b>IDE + среда запуска</b><span>11 языков, запуск JS, превью</span></div>
 <div class="mod"><div class="ic" style="background:linear-gradient(135deg,var(--cy),var(--li))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><b>QA Lab</b><span><span id="gateTestN">46</span> проверок</span></div>
 <div class="mod"><div class="ic" style="background:linear-gradient(135deg,var(--am),var(--ro))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><b>Vault</b><span>AES-256-GCM, экспорт</span></div>
 <div class="mod"><div class="ic" style="background:linear-gradient(135deg,var(--li),var(--cy))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/></svg></div><b>Агент</b><span>Ollama офлайн или демо</span></div>
@@ -691,14 +691,14 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <div id="edwrap">
 <div id="edempty"><div>
 <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3"><polygon points="32,6 57,24 47.5,53 16.5,53 7,24" stroke-linejoin="round"/><path d="M25 26l-6 6 6 6M39 26l6 6-6 6"/></svg>
-<h3>Открой файл слева</h3><p>Или нажми «Запуск» для Sandbox, «Тесты» для проверки перед публикацией.</p>
+<h3>Открой файл слева</h3><p>Или нажми «Запуск» для выполнения кода, «Тесты» для проверки перед публикацией.</p>
 </div></div>
 <div id="edbox" hidden><div id="gut">1</div><div id="edsc"><pre id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Редактор кода"></textarea></div></div>
 </div>
 <div id="handle" title="Высота Sandbox"></div>
 <div id="sand">
 <div class="sh">
-<span class="pt" style="margin-right:4px">Sandbox</span>
+<span class="pt" style="margin-right:4px">Среда выполнения</span>
 <div class="stabs">
 <button class="stb on" data-sb="console">Консоль<span class="c" id="cCon">0</span></button>
 <button class="stb" data-sb="preview">Превью</button>
@@ -1460,7 +1460,7 @@ computeProblems();};
 worker.postMessage(src);}
 else{setSb('console');
 if(window.ExCodesDesktop&&window.ExCodesDesktop.isNative&&typeof window.ExCodesDesktop.runSource==='function'){
-var nativePath=S.active,nativeSource=FS.read(S.active);
+if(!window.confirm('ВНИМАНИЕ: программа будет запущена как обычный процесс с правами вашей учётной записи. Сейчас ExCodes не изолирует её от файлов, сети и других ресурсов системы. Запускайте только доверенный код. Продолжить?'))return;\nvar nativePath=S.active,nativeSource=FS.read(S.active);
 clog('Запуск отдельного процесса: '+L.n,'info');
 window.ExCodesDesktop.runSource(nativePath,nativeSource).then(function(r){
 (r.stdout||'').split(/\r?\n/).filter(Boolean).slice(0,300).forEach(function(line){clog(line,'info');});
