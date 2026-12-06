@@ -1203,6 +1203,7 @@ async function openAiHub(){
   var strongestId=pool.slice().sort(function(a,b){return b.m.params-a.m.params;})[0].m.id;
   var localModels=[];
   var base=$('#burl')?$('#burl').value:'http://127.0.0.1:11434';
+  if(!approveAiEndpoint(base)){paintModels();return;}
   fetch(base.replace(/\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)}).then(function(r){if(!r.ok)throw Error('offline');return r.json();}).then(function(j){
    localModels=j.models||[];
    paintModels();
