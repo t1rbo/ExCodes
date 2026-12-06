@@ -1389,7 +1389,7 @@ try{await nativeMutate('workspace_delete_entry',{path:p});}catch(err){toast('Н�
 S.tabs=S.tabs.filter(function(t){return t!==p&&t.indexOf(p+'/')!==0;});
 if(S.active===p||(S.active||'').indexOf(p+'/')===0)S.active=S.tabs[S.tabs.length-1]||null;
 delete S.sel[p];clog('delete_node '+p,'warn');snd('err');after();logAct('edit','Удалено: '+p,'warn');
-toast('Удалено: '+p,'warn',{label:'Отменить',fn:function(){FS.undo();after();snd('ok');toast('Восстановлено','ok');}});},true);}
+if(nativeWorkspaceRoot){toast('Удалено с диска: '+p,'warn');}else{toast('Удалено: '+p,'warn',{label:'Отменить',fn:function(){FS.undo();after();snd('ok');toast('Восстановлено','ok');}});}},true);}
 function fileDrawer(p){var n=FS.get(p);if(!n)return;var L=langOf(p);
 $('#scrim').hidden=false;var d=$('#drawer');d.hidden=false;
 d.innerHTML='<h3>'+esc(p.split('/').pop())+'</h3><div class="ds">'+esc(p)+'</div><div class="dm">'+
@@ -2211,7 +2211,7 @@ $('#logoBtn').onclick=function(){if(S.session)go('home');else window.scrollTo(0,
 $('#runBtn').onclick=function(){if(!S.session)return;go('ide');runCurrent();};
 $('#testBtn').onclick=function(){if(!S.session)return;go('qa');runTests();};
 $('#pubBtn').onclick=function(){if(!S.session)return;go('pub');};
-$('#undoBtn').onclick=function(){if(FS.undo()){after();snd('ok');clog('undo','warn');toast('Откат последнего изменения','warn');}else{snd('err');toast('Стек undo пуст','warn');}};
+$('#undoBtn').onclick=function(){if(nativeWorkspaceRoot){toast('Undo пока доступен только для workspace во внутренней памяти. Изменения на диске уже применены.','warn');return;}if(FS.undo()){after();snd('ok');clog('undo','warn');toast('Откат последнего изменения','warn');}else{snd('err');toast('Стек undo пуст','warn');}};
 $('#zipBtn').onclick=function(){exportZip();};
 $('#soundBtn').onclick=function(){S.cfg.sound=!S.cfg.sound;applyCfg();saveSoon();if(S.cfg.sound)snd('ok');};
 $('#themeBtn').onclick=function(){S.cfg.theme=S.cfg.theme==='dark'?'light':'dark';applyCfg();saveSoon();snd('click');};
@@ -2233,7 +2233,7 @@ $('#bDel').onclick=function(){var f=bulkFiles();if(!f.length){toast('Ничег�
 confirm2('Удалить '+f.length+' файлов?','Откатывается одним undo.','Удалить',function(){
 FS.snap();f.forEach(function(p){FS.rm(p);});S.tabs=S.tabs.filter(function(t){return f.indexOf(t)<0;});
 if(f.indexOf(S.active)>=0)S.active=S.tabs[S.tabs.length-1]||null;S.sel={};clog('bulk delete: '+f.length,'warn');snd('err');after();
-toast('Удалено: '+f.length,'warn',{label:'Отменить',fn:function(){FS.undo();after();toast('Восстановлено','ok');}});},true);};
+if(nativeWorkspaceRoot){toast('Удалено с диска: '+f.length+' файлов','warn');}else{toast('Удалено: '+f.length,'warn',{label:'Отменить',fn:function(){FS.undo();after();toast('Восстановлено','ok');}});}},true);};
 $$('.stb').forEach(function(b){b.onclick=function(){setSb(b.dataset.sb);snd('tick');};});
 $('#pvRefresh').onclick=function(){$('#sand').classList.remove('col');setSb('preview');snd('ok');toast('Превью обновлено','ok');};
 $('#conClear').onclick=function(){$('#conBody').innerHTML='';S.con=[];$('#cCon').textContent='0';updateCtx();snd('tick');};
