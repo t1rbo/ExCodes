@@ -4,13 +4,31 @@
 
   var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
 
+  if (typeof invoke === "function") {
+    var themeRoot = document.documentElement;
+    var dark;
+    function syncWindowTheme() {
+      var next = themeRoot.dataset.theme === "dark";
+      if (next === dark) return;
+      dark = next;
+      invoke("sync_window_theme", { dark: next }).catch(function (error) {
+        console.warn("Could not sync the window theme:", error);
+      });
+    }
+    new MutationObserver(syncWindowTheme).observe(themeRoot, {
+      attributes: true,
+      attributeFilter: ["data-theme"]
+    });
+    syncWindowTheme();
+  }
+
   // Native execution bridge. The Rust host starts a bounded child process; it
   // does not execute user source inside the IDE process.
   window.ExCodesDesktop = {
     isNative: typeof invoke === "function",
     runSource: function (path, source) {
       if (typeof invoke !== "function") {
-        return Promise.reject(new Error("Нативный запуск доступен только в приложении ExCodes для Windows."));
+        return Promise.reject(new Error("Нативный запуск доступен в настольном приложении ExCodes."));
       }
       return invoke("run_native", { path: path, source: source });
     }
@@ -38,7 +56,8 @@
       '<span class="ex-native-spacer"></span>' +
       '<button class="ex-native-close" type="button" aria-label="Закрыть">×</button>' +
     '</div>' +
-    '<div class="ex-native-state" id="exNativeState" data-state="loading"><i class="ex-native-led"></i><span>Подключение к ядру…</span></div>' +
+    '<div class="ex-native-state" id="exNativeState" role="status" data-state="idle"><i class="ex-native-led"></i><span>Готово к диагностике</span></div>' +
+    '<div class="diagnostic-track" id="exNativeProgress" aria-hidden="true" hidden><span class="diagnostic-cat">🐈</span></div>' +
     '<div class="ex-native-grid">' +
       '<div class="ex-native-metric"><span>Архитектура CPU</span><b id="exNativeArch">—</b></div>' +
       '<div class="ex-native-metric"><span>Версия ядра</span><b id="exNativeVersion">—</b></div>' +
@@ -74,6 +93,7 @@
 
     state("loading", "Читаем данные компьютера…");
     byId("exNativeRefresh").disabled = true;
+    byId("exNativeProgress").hidden = false;
     try {
       var core = await invoke("core_status");
       var hardware = await invoke("hardware_probe");
@@ -90,13 +110,14 @@
       set("exNativeCore", "Ошибка");
       set("exNativePath", String(error));
     } finally {
+      byId("exNativeProgress").hidden = true;
       byId("exNativeRefresh").disabled = false;
     }
   }
 
   button.addEventListener("click", function () {
     panel.hidden = !panel.hidden;
-    if (!panel.hidden) refresh();
+    if (!panel.hidden) byId("exNativeRefresh").focus();
   });
   byId("exNativeRefresh").addEventListener("click", refresh);
   panel.querySelector(".ex-native-close").addEventListener("click", function () {

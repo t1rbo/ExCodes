@@ -176,8 +176,15 @@ fn install_runtime(id: String) -> Result<String, String> {
     runtime::install(&id)
 }
 
+#[tauri::command]
+fn sync_window_theme(window: tauri::WebviewWindow, dark: bool) -> Result<(), String> {
+    let theme = if dark { tauri::Theme::Dark } else { tauri::Theme::Light };
+    window.set_theme(Some(theme)).map_err(|error| error.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(workspace::WorkspaceState::default())
         .setup(|_app| {
             let status = unsafe { excodes_core_initialize() };
@@ -192,12 +199,14 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             core_status,
+            sync_window_theme,
             hardware_probe,
             ai_diagnostics,
             language_catalog,
             run_native,
             runtime_catalog,
             install_runtime,
+            workspace::workspace_pick_directory,
             workspace::workspace_open_directory,
             workspace::workspace_close,
             workspace::workspace_list_directory,

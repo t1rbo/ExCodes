@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-latest]
+        os: [windows-latest, ubuntu-22.04, macos-15]
 
     steps:
       - name: Check out source
@@ -27,9 +27,10 @@ jobs:
 
       - name: Install Linux desktop dependencies
         if: runner.os == 'Linux'
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 install -y \
             build-essential \
             curl \
             file \
@@ -51,7 +52,7 @@ jobs:
 
       - name: Generate platform icons from the original ExCodes logo
         working-directory: apps/desktop
-        run: npx tauri icon ../../assets/branding/excodes-app-icon.svg --output src-tauri/icons
+        run: npx tauri icon ui/excodes-window-icon.svg --output src-tauri/icons
 
       - name: Validate embedded JavaScript in desktop and web IDEs
         shell: bash
