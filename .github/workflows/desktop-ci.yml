@@ -81,5 +81,10 @@ jobs:
       - name: Check desktop application and compile native C Core
         run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
 
+      - name: Install Python for native runner tests
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       - name: Test native process runner
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml

@@ -10,6 +10,51 @@ pub struct RuntimeInfo {
     executable: Option<String>,
 }
 
+pub(crate) struct PythonRuntime {
+    pub program: &'static str,
+    pub prefix: &'static [&'static str],
+    pub version: String,
+}
+
+fn find_python_with(
+    mut check: impl FnMut(&str, &[&str]) -> Option<String>,
+) -> Option<PythonRuntime> {
+    let candidates: &[(&'static str, &'static [&'static str])] = if cfg!(windows) {
+        &[("py", &["-3"]), ("python", &[]), ("python3", &[])]
+    } else {
+        &[("python3", &[]), ("python", &[])]
+    };
+    for &(program, prefix) in candidates {
+        let mut args = prefix.to_vec();
+        args.extend(["-I", "-S", "-c", "import sys; print('Python ' + sys.version.split()[0])"]);
+        if let Some(version) = check(program, &args) {
+            // Require Python 3 from a successful interpreter invocation. A launcher
+            // or Windows Store alias merely starting does not prove availability.
+            if version.trim().starts_with("Python 3.") {
+                return Some(PythonRuntime {
+                    program,
+                    prefix,
+                    version: version.trim().to_string(),
+                });
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn python_runtime() -> Option<PythonRuntime> {
+    find_python_with(|program, args| {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
+        let (code, stdout, _, timed_out, _) = crate::process::run_command(
+            program,
+            &args,
+            &std::env::temp_dir(),
+            std::time::Duration::from_secs(2),
+        ).ok()?;
+        if code == 0 && !timed_out { Some(stdout) } else { None }
+    })
+}
+
 fn candidates(id: &str) -> &'static [&'static str] {
     match id {
         "python" => &["python3", "python", "py"],
@@ -32,6 +77,18 @@ fn probe(id: &str) -> RuntimeInfo {
         "java" => "Java JDK", "csharp" => ".NET SDK", "go" => "Go",
         "rust" => "Rust", _ => "Unknown",
     };
+    if id == "python" {
+        return match python_runtime() {
+            Some(python) => RuntimeInfo {
+                id: id.into(), name: name.into(), installed: true,
+                version: Some(python.version), executable: Some(python.program.into()),
+            },
+            None => RuntimeInfo {
+                id: id.into(), name: name.into(), installed: false,
+                version: None, executable: None,
+            },
+        };
+    }
     for executable in candidates(id) {
         let output = Command::new(executable).arg("--version").output();
         if let Ok(result) = output {
@@ -143,10 +200,28 @@ pub fn install(id: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).lines().last().unwrap_or("Установка завершена.").to_string())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn python_probe_skips_failed_aliases_and_python_two() {
+        let mut attempts = 0;
+        let found = find_python_with(|_, args| {
+            assert!(args.contains(&"-c"));
+            attempts += 1;
+            if attempts == 1 { Some("Python 2.7.18".into()) }
+            else { Some("Python 3.12.0\n".into()) }
+        }).expect("must try another interpreter");
+        assert_eq!(attempts, 2);
+        assert_eq!(found.version, "Python 3.12.0");
+    }
+
+    #[test]
+    fn python_probe_requires_successful_interpreter_output() {
+        assert!(find_python_with(|_, _| None).is_none());
+        assert!(find_python_with(|_, _| Some("Python was not found".into())).is_none());
+    }
 
     #[test]
     fn runtime_catalog_has_stable_supported_ids() {

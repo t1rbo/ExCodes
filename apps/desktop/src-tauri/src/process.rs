@@ -108,7 +108,7 @@ fn start(program: &str, args: &[String], cwd: &Path) -> Result<Child, String> {
         .map_err(|e| format!("Не удалось запустить {program}: {e}"))
 }
 
-fn run_command(program: &str, args: &[String], cwd: &Path, timeout: Duration) -> Result<(i32, String, String, bool, bool), String> {
+pub(crate) fn run_command(program: &str, args: &[String], cwd: &Path, timeout: Duration) -> Result<(i32, String, String, bool, bool), String> {
     let mut child = start(program, args, cwd)?;
     let (status, stdout, stderr, timed_out, truncated) = collect_output(&mut child, timeout)?;
     Ok((status.code().unwrap_or(-1), stdout, stderr, timed_out, truncated))
@@ -196,12 +196,12 @@ pub fn run_source(path: String, source: String) -> Result<RunResult, String> {
         fs::write(&source_file, source.as_bytes()).map_err(|e| format!("Не удалось сохранить временный исходный файл: {e}"))?;
 
         if extension == "py" {
-            #[cfg(windows)]
-            let python = run_command("py", &["-3".to_string(), file_name.clone()], &run_dir, RUN_TIMEOUT)
-                .or_else(|_| run_command("python", &[file_name.clone()], &run_dir, RUN_TIMEOUT))?;
-            #[cfg(not(windows))]
-            let python = run_command("python3", &[file_name.clone()], &run_dir, RUN_TIMEOUT)
-                .or_else(|_| run_command("python", &[file_name.clone()], &run_dir, RUN_TIMEOUT))?;
+            let runtime = crate::runtime::python_runtime().ok_or_else(|| {
+                "Python 3 не найден. Откройте «Языки», установите Python и перезапустите ExCodes.".to_string()
+            })?;
+            let mut args: Vec<String> = runtime.prefix.iter().map(|arg| (*arg).into()).collect();
+            args.extend(["-X".into(), "utf8".into(), "-u".into(), file_name.clone()]);
+            let python = run_command(runtime.program, &args, &run_dir, RUN_TIMEOUT)?;
             let (code, stdout, stderr, timed_out, truncated) = python;
             return Ok(result("run", Some(code), stdout, stderr, started, timed_out, truncated));
         }
@@ -283,23 +283,12 @@ fn unique_suffix() -> u128 {
         ^ NEXT.fetch_add(1, Ordering::Relaxed) as u128
 }
 
-
-
-    fn python_launcher() -> Option<(String, Vec<String>)> {
-        if Command::new("py").args(["-3", "--version"]).output().is_ok() {
-            Some(("py".into(), vec!["-3".into()]))
-        } else if Command::new("python").arg("--version").output().is_ok() {
-            Some(("python".into(), Vec::new()))
-        } else {
-            None
-        }
-    }
+#[cfg(test)]
+mod tests {
+    use super::*;
 
     #[test]
     fn python_output_is_capped_without_deadlocking() {
-        if python_launcher().is_none() {
-            return;
-        }
         let result = run_source("output.py".into(), "print('X' * 200000)".into()).unwrap();
         assert_eq!(result.exit_code, Some(0));
         assert!(result.stdout.len() <= MAX_OUTPUT_BYTES);
@@ -308,9 +297,6 @@ fn unique_suffix() -> u128 {
 
     #[test]
     fn python_stderr_is_captured_separately() {
-        if python_launcher().is_none() {
-            return;
-        }
         let result = run_source(
             "stderr.py".into(),
             "import sys; print('EXCODES_STDERR_CHECK', file=sys.stderr)".into(),
@@ -322,21 +308,17 @@ fn unique_suffix() -> u128 {
 
     #[test]
     fn timed_out_child_is_terminated_and_reported() {
-        let Some((program, mut args)) = python_launcher() else {
-            return;
-        };
+        let runtime = crate::runtime::python_runtime().expect("Python 3 is required for process tests");
+        let mut args: Vec<String> = runtime.prefix.iter().map(|arg| (*arg).into()).collect();
         args.extend(["-c".into(), "import time; time.sleep(3)".into()]);
         let cwd = std::env::temp_dir();
         let (_, _, _, timed_out, _) =
-            run_command(&program, &args, &cwd, Duration::from_millis(150)).unwrap();
+            run_command(runtime.program, &args, &cwd, Duration::from_millis(150)).unwrap();
         assert!(timed_out);
     }
 
     #[test]
     fn concurrent_python_runs_keep_their_output_isolated() {
-        if python_launcher().is_none() {
-            return;
-        }
         let workers: Vec<_> = (0..6)
             .map(|index| {
                 thread::spawn(move || {
@@ -354,10 +336,15 @@ fn unique_suffix() -> u128 {
         }
     }
 
-
-#[cfg(test)]
-mod tests {
-    use super::*;
+    #[test]
+    fn python_preserves_unicode_output_and_reports_script_errors() {
+        let output = run_source("unicode.py".into(), "print('Привет, Эврика!')".into()).unwrap();
+        assert_eq!(output.exit_code, Some(0));
+        assert!(output.stdout.contains("Привет, Эврика!"));
+        let error = run_source("broken.py".into(), "raise ValueError('EXCODES_FAILURE')".into()).unwrap();
+        assert_ne!(error.exit_code, Some(0));
+        assert!(error.stderr.contains("ValueError: EXCODES_FAILURE"));
+    }
 
     #[test]
     fn rejects_unsupported_language_extensions() {
@@ -373,13 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn python_runs_in_a_separate_process_when_available() {
-        let launcher_available = Command::new("py").args(["-3", "--version"]).output().is_ok()
-            || Command::new("python").arg("--version").output().is_ok();
-        if !launcher_available {
-            return;
-        }
-
+    fn python_runs_in_a_separate_process() {
         let result = run_source("hello.py".into(), "print('EXCODES_ALPHA_OK')".into()).unwrap();
         assert_eq!(result.exit_code, Some(0));
         assert!(result.stdout.contains("EXCODES_ALPHA_OK"));
