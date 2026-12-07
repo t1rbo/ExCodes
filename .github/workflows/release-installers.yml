@@ -95,11 +95,11 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: |
-            apps/desktop/src-tauri/target/**/release/bundle/nsis/*-setup.exe
-            apps/desktop/src-tauri/target/**/release/bundle/dmg/*.dmg
-            apps/desktop/src-tauri/target/**/release/bundle/deb/*.deb
-            apps/desktop/src-tauri/target/**/release/bundle/rpm/*.rpm
-            apps/desktop/src-tauri/target/**/release/bundle/appimage/*.AppImage
+            apps/desktop/src-tauri/target/**/release/bundle/nsis/ExCodes_*-setup.exe
+            apps/desktop/src-tauri/target/**/release/bundle/dmg/ExCodes_*.dmg
+            apps/desktop/src-tauri/target/**/release/bundle/deb/ExCodes_*.deb
+            apps/desktop/src-tauri/target/**/release/bundle/rpm/ExCodes-*.rpm
+            apps/desktop/src-tauri/target/**/release/bundle/appimage/ExCodes_*.AppImage
           if-no-files-found: error
           retention-days: 30
 
@@ -133,10 +133,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            release-assets/**/nsis/*-setup.exe
-            release-assets/**/dmg/*.dmg
-            release-assets/**/deb/*.deb
-            release-assets/**/rpm/*.rpm
-            release-assets/**/appimage/*.AppImage
+            release-assets/**/nsis/ExCodes_*-setup.exe
+            release-assets/**/dmg/ExCodes_*.dmg
+            release-assets/**/deb/ExCodes_*.deb
+            release-assets/**/rpm/ExCodes-*.rpm
+            release-assets/**/appimage/ExCodes_*.AppImage
           fail_on_unmatched_files: true
           generate_release_notes: true
