@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use tauri::State;
+use tauri_plugin_dialog::DialogExt;
 
 /// Resolve an existing workspace entry without allowing absolute paths,
 /// parent traversal, or symlinks to escape the selected workspace root.
@@ -163,6 +164,22 @@ pub struct WorkspaceEntry {
 fn workspace_root(state: &WorkspaceState) -> Result<PathBuf, String> {
     state.root.lock().map_err(|_| "Workspace lock is unavailable".to_string())?
         .clone().ok_or_else(|| "Сначала открой папку проекта".to_string())
+}
+
+#[tauri::command]
+pub async fn workspace_pick_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let selected = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("Открыть папку проекта ExCodes").blocking_pick_folder()
+    })
+    .await
+    .map_err(|error| format!("Не удалось открыть диалог выбора папки: {error}"))?;
+    selected
+        .map(|path| {
+            path.into_path()
+                .map(|path| path.to_string_lossy().into_owned())
+                .map_err(|error| format!("Не удалось получить путь выбранной папки: {error}"))
+        })
+        .transpose()
 }
 
 #[tauri::command]

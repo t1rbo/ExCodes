@@ -178,6 +178,7 @@ fn install_runtime(id: String) -> Result<String, String> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(workspace::WorkspaceState::default())
         .setup(|_app| {
             let status = unsafe { excodes_core_initialize() };
@@ -198,6 +199,7 @@ fn main() {
             run_native,
             runtime_catalog,
             install_runtime,
+            workspace::workspace_pick_directory,
             workspace::workspace_open_directory,
             workspace::workspace_close,
             workspace::workspace_list_directory,

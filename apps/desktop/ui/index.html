@@ -2235,7 +2235,18 @@ $('#themeBtn').onclick=function(){S.cfg.theme=S.cfg.theme==='dark'?'light':'dark
 $('#lockBtn').onclick=function(){lock(false);};
 $('#userPill').onclick=function(){if(S.session)go('vault');};
 $('#nfBtn').onclick=function(){newFile('');};
-$('#wsOpen').onclick=function(){ask('Открыть папку проекта','',function(v){return v&&v.trim()?null:'Вставь полный путь к папке';},function(v){openNativeWorkspace(v.trim()).catch(function(err){toast('Не удалось открыть папку: '+String(err),'err');});},'Открыть');};
+$('#wsOpen').onclick=async function(){
+  var button=this;
+  button.disabled=true;
+  try{
+    var path=await nativeInvoke('workspace_pick_directory');
+    if(path)await openNativeWorkspace(path);
+  }catch(err){
+    toast('Не удалось открыть папку: '+String(err),'err');
+  }finally{
+    button.disabled=false;
+  }
+};
 $('#ndBtn').onclick=newDir;
 $('#bulkBtn').onclick=function(){S.bulk=!S.bulk;if(!S.bulk)S.sel={};renderTree();snd('tick');};
 $('#findBtn').onclick=function(){go('find');};

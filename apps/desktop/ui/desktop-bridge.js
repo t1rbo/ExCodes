@@ -10,7 +10,7 @@
     isNative: typeof invoke === "function",
     runSource: function (path, source) {
       if (typeof invoke !== "function") {
-        return Promise.reject(new Error("Нативный запуск доступен только в приложении ExCodes для Windows."));
+        return Promise.reject(new Error("Нативный запуск доступен в настольном приложении ExCodes."));
       }
       return invoke("run_native", { path: path, source: source });
     }
