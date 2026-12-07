@@ -153,8 +153,10 @@ fn hardware_probe(app: tauri::AppHandle) -> Result<HardwareInfo, String> {
 }
 
 #[tauri::command]
-fn run_native(path: String, source: String) -> Result<process::RunResult, String> {
-    process::run_source(path, source)
+async fn run_native(path: String, source: String) -> Result<process::RunResult, String> {
+    tauri::async_runtime::spawn_blocking(move || process::run_source(path, source))
+        .await
+        .map_err(|error| format!("Process worker failed: {error}"))?
 }
 
 #[tauri::command]
@@ -163,8 +165,10 @@ fn ai_diagnostics() -> ai_diagnostics::AiDiagnostics {
 }
 
 #[tauri::command]
-fn runtime_catalog() -> Vec<runtime::RuntimeInfo> {
-    runtime::catalog()
+async fn runtime_catalog() -> Result<Vec<runtime::RuntimeInfo>, String> {
+    tauri::async_runtime::spawn_blocking(runtime::catalog)
+        .await
+        .map_err(|error| format!("Runtime detection worker failed: {error}"))
 }
 
 #[tauri::command]
