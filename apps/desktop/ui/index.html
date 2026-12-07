@@ -2331,7 +2331,7 @@ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)S.c
 $('#gateTestN').textContent=totalTests();
 applyCfg();renderLangGrid();renderTree();renderTabs();renderEditor();computeProblems();updateCtx();
 if(innerWidth<=1040){$('#sideClose').style.display='grid';$('#agentClose').style.display='grid';}
-clog('ExCodes запущен · файлов: '+FS.files().length','ok');
+clog('ExCodes запущен · файлов: '+FS.files().length,'ok');
 if(S.session&&S.profile&&S.KEY){$('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
 S.view='home';renderRail();switchView();renderHome();
 if(!S.chat.length)S.chat=[{role:'agent',text:'С возвращением! Скажи «исправь», «тесты», «readme», «объясни» или «запусти».'}];
