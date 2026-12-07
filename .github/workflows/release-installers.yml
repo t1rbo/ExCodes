@@ -19,8 +19,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Let an active installer build finish; newer pushes must not cancel it.
-  cancel-in-progress: false
+  # Keep release builds running, and replace preview builds when a PR changes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   APP_DIR: apps/desktop
