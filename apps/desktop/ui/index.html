@@ -20,7 +20,7 @@
 --code:#fbfaff;--ct:#241a3d;--tk:#7c3aed;--ts:#0f766e;--tc:#9a93ab;--tn:#c2410c;
 --ov:rgba(23,16,43,.5);--sc:rgba(23,16,43,.26);
 --sh:0 10px 30px rgba(23,16,43,.09);--shl:0 24px 64px rgba(23,16,43,.17);
---glow:.42;--top:54px;--dock:58px;--stat:26px;--rail:56px;--side:242px;--agent:326px;
+--glow:.42;--top:54px;--stat:26px;--rail:56px;--side:242px;--agent:326px;
 --fs:13px;--lh:21px;--pad:14px;--row:29px;
 --thumb:hsl(var(--h) 40% 84%);--thumbh:var(--pr);
 }
@@ -400,7 +400,6 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 .log .ic svg{width:15px;height:15px}
 .log b{display:block;font-size:12.5px}
 .log span{font-size:11px;color:var(--mu)}
-#dock{position:relative;z-index:20;flex:0 0 auto;height:var(--dock);display:flex;align-items:center;gap:12px;padding:0 12px;background:color-mix(in srgb,var(--sf) 88%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--bd);overflow-x:auto;overflow-y:hidden}
 .dk{flex:0 0 auto;display:flex;flex-direction:column;gap:3px;min-width:92px}
 .dl2{display:flex;justify-content:space-between;align-items:center;gap:7px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
 .dv{font-family:'JBM',monospace;font-size:9.5px;color:var(--pd);background:var(--ps);padding:1px 6px;border-radius:5px;letter-spacing:0}
@@ -415,11 +414,12 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 .dkbtns button{height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);font-size:10.5px;font-weight:700;color:var(--mu)}
 .dkbtns button:hover{color:var(--pr);border-color:var(--pr)}
 .dkbtns button.p{background:var(--pr);border-color:var(--pr);color:#fff}
+/* Workspace status bar */
 #status{position:relative;z-index:20;flex:0 0 auto;height:var(--stat);display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--sf2);border-top:1px solid var(--bd);font-family:'JBM',monospace;font-size:10px;color:var(--mu);overflow-x:auto;white-space:nowrap}
 #status b{color:var(--tx);font-weight:700}
 #status button{border:none;background:none;color:var(--mu);font:inherit;display:inline-flex;gap:5px;align-items:center}
 #status button:hover{color:var(--pr)}
-#toasts{position:fixed;right:14px;bottom:calc(var(--dock) + var(--stat) + 12px);z-index:90;display:flex;flex-direction:column;gap:8px;max-width:min(340px,calc(100vw - 28px))}
+#toasts{position:fixed;right:14px;bottom:calc(var(--stat) + 12px);z-index:90;display:flex;flex-direction:column;gap:8px;max-width:min(340px,calc(100vw - 28px))}
 .toast{display:flex;align-items:center;gap:9px;background:var(--bg);border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:12px;padding:10px 13px;box-shadow:var(--shl);font-size:12.5px;animation:up .24s both}
 .toast.ok{border-left-color:var(--ok)}.toast.err{border-left-color:var(--er)}.toast.warn{border-left-color:var(--wn)}
 .toast span{flex:1;line-height:1.45}
@@ -454,14 +454,14 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 @media(max-width:1240px){:root{--side:214px;--agent:296px}}
 @media(max-width:1040px){
 #vIde{grid-template-columns:minmax(0,1fr)}
-#side,#agent{position:fixed;top:var(--top);bottom:calc(var(--dock) + var(--stat));z-index:45;width:min(320px,88vw);box-shadow:var(--shl);background:var(--bg)}
+#side,#agent{position:fixed;top:var(--top);bottom:var(--stat);z-index:45;width:min(320px,88vw);box-shadow:var(--shl);background:var(--bg)}
 #side{left:var(--rail);border-right:1px solid var(--bd)}
 #agent{right:0}
 .mods{grid-template-columns:1fr 1fr}
 .lang-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 }
 @media(max-width:640px){
-:root{--rail:46px;--dock:54px}
+:root{--rail:46px}
 .logo img{width:112px}.ver{display:none}
 .tb .lbl{display:none}
 .tb{padding:0 9px}
@@ -600,7 +600,6 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 .panel,.stat{border-radius:14px}
 .lcc,.mini2,.log,.suite,.tbl{background:var(--bg);border-color:var(--bd);border-radius:12px}
 .lcc:hover{border-color:var(--pb);box-shadow:var(--sh)}
-#dock{height:54px;background:var(--sf);border-color:var(--bd);gap:15px;padding:0 16px}
 #status{background:var(--sf2);border-color:var(--bd);height:25px}
 .tb,.mi,.rl,.lc,.lcc,.chip,.dkbtns button,.mb,.pb2{transition:background .15s,border-color .15s,color .15s,transform .15s,box-shadow .15s}
 .mi{width:30px;height:30px;border-radius:9px}
@@ -611,7 +610,6 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 @media(max-width:640px){
   #top{height:56px;padding:0 9px;gap:6px}
   .logo img{width:132px;height:34px}
-  #dock{height:50px;gap:10px;padding:0 9px}
   .tb{height:33px;padding:0 9px}
   #gate{padding:25px 14px 38px}
   .card{padding:14px}
@@ -637,7 +635,8 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <button class="tb i" id="undoBtn" title="Откат (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
 <button class="tb i" id="zipBtn" title="Скачать ZIP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button>
 <button class="tb i on" id="soundBtn" title="Звук"></button>
-<button class="tb i" id="themeBtn" title="Тема"></button>
+<button class="tb i" id="themeBtn" title="Тема" aria-label="Переключить тему"></button>
+<button class="tb" id="settingsBtn" type="button" aria-haspopup="dialog" aria-controls="interfaceSettings">Настройки</button>
 <a class="tb i" href="https://github.com/t1rbo" target="_blank" rel="noopener noreferrer" title="GitHub автора"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.5.5.09.68-.22.68-.48 0-.24-.01-.87-.01-1.7-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.56 9.56 0 0 1 12 6.84c.85 0 1.7.11 2.5.34 1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85 0 1.34-.01 2.42-.01 2.75 0 .27.18.58.69.48A10.01 10.01 0 0 0 22 12c0-5.52-4.48-10-10-10z"/></svg></a>
 <button class="pill" id="userPill" hidden><span class="led"></span><span id="userTxt">гость</span></button>
 <button class="tb i" id="lockBtn" title="Заблокировать" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
@@ -754,24 +753,25 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 </div>
 </section>
 </main>
-<div id="dock">
-<div class="dk"><div class="dl2"><span>Тема</span></div><div class="seg" id="dTheme"><button data-v="light" class="on">Свет</button><button data-v="dark">Тьма</button></div></div>
-<div class="dk"><div class="dl2"><span>Оттенок</span><span class="dv" id="dHueV">262°</span></div><input type="range" id="dHue" min="190" max="330" value="262"></div>
-<div class="dk"><div class="dl2"><span>Свечение</span><span class="dv" id="dGlowV">42%</span></div><input type="range" id="dGlow" min="0" max="100" value="42"></div>
-<div class="dsep"></div>
-<div class="dk"><div class="dl2"><span>Кегль</span><span class="dv" id="dFsV">13px</span></div><input type="number" id="dFs" min="10" max="22" value="13"></div>
-<div class="dk"><div class="dl2"><span>Таб</span></div><select id="dTab"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select></div>
-<div class="dk"><div class="dl2"><span>Плотность</span></div><select id="dDens"><option value="cozy">Простор</option><option value="compact">Компакт</option></select></div>
-<div class="dk"><div class="dl2"><span>Таймаут</span><span class="dv" id="dToV">3000</span></div><input type="number" id="dTo" min="500" max="15000" step="500" value="3000"></div>
-<div class="dsep"></div>
-<label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dWrap"><span class="tr"></span>перенос</label>
+<dialog id="interfaceSettings" aria-labelledby="settingsTitle">
+  <header class="settings-heading">
+    <h2 id="settingsTitle">Настройки интерфейса</h2>
+    <form method="dialog"><button class="mb" type="submit" aria-label="Закрыть настройки" autofocus>Закрыть</button></form>
+  </header>
+  <fieldset><legend>Оформление</legend><div class="settings-grid"><div class="dk"><div class="dl2"><span>Тема</span></div><div class="seg" id="dTheme"><button data-v="light" class="on">Свет</button><button data-v="dark">Тьма</button></div></div>
+<div class="dk"><div class="dl2"><label for="dHue">Оттенок</label><span class="dv" id="dHueV">262°</span></div><input type="range" id="dHue" min="190" max="330" value="262"></div>
+<div class="dk"><div class="dl2"><label for="dGlow">Свечение</label><span class="dv" id="dGlowV">42%</span></div><input type="range" id="dGlow" min="0" max="100" value="42"></div></div></fieldset>
+  <fieldset><legend>Редактор и запуск</legend><div class="settings-grid"><div class="dk"><div class="dl2"><label for="dFs">Кегль</label><span class="dv" id="dFsV">13px</span></div><input type="number" id="dFs" min="10" max="22" value="13"></div>
+<div class="dk"><div class="dl2"><label for="dTab">Таб</label></div><select id="dTab"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select></div>
+<div class="dk"><div class="dl2"><label for="dDens">Плотность</label></div><select id="dDens"><option value="cozy">Простор</option><option value="compact">Компакт</option></select></div>
+<div class="dk"><div class="dl2"><label for="dTo">Таймаут</label><span class="dv" id="dToV">3000</span></div><input type="number" id="dTo" min="500" max="15000" step="500" value="3000"></div></div></fieldset>
+  <fieldset><legend>Поведение</legend><div class="settings-toggles"><label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dWrap"><span class="tr"></span>перенос</label>
 <label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dHl" checked><span class="tr"></span>подсветка</label>
 <label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dMotion" checked><span class="tr"></span>анимации</label>
 <label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dSound" checked><span class="tr"></span>звук</label>
-<label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dAutoRun"><span class="tr"></span>авто-запуск</label>
-<div class="dsep"></div>
-<div class="dkbtns"><button id="dReset">Сброс</button><button id="dRand">Случайно</button><button id="dExport" class="p">Экспорт</button></div>
-</div>
+<label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dAutoRun"><span class="tr"></span>авто-запуск</label></div></fieldset>
+  <div class="settings-actions"><div class="dkbtns"><button id="dReset">Сброс</button><button id="dRand">Случайно</button><button id="dExport" class="p">Экспорт</button></div></div>
+</dialog>
 <footer id="status">
 <span><b id="stLang">—</b></span>
 <span>файлов: <b id="stFiles">0</b></span>
@@ -1157,14 +1157,18 @@ var AI_HUB_MODELS=[
  {id:'qwen3-coder:30b',name:'Qwen 3 Coder · 30B',params:30,kind:'Специализированная модель для кода',ctx:32768}
 ];
 function aiModelEstimate(m){return {weights:Math.ceil(m.params*.62*10)/10,minimum:Math.ceil((m.params*.62+2.5)*10)/10,recommended:Math.ceil((m.params*.62*1.35+4)*10)/10};}
-async function openAiHub(){
+function openAiHub(){
  var invoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
- modal('<h3>ExCodes AI Hub</h3><p class="cs">Сначала проверим компьютер. Диагностика локальная: данные об оборудовании не отправляются в облако.</p><div id="aiHubStatus" class="panel" style="padding:14px;margin:10px 0">Сканирование системы…</div><div id="aiHubModels" class="stack"></div><div class="mf"><button class="mb" id="aiHubRescan">Повторить проверку</button><button class="mb" id="aiHubClose">Закрыть</button></div>',function(){
+ modal('<h3>ExCodes AI Hub</h3><p class="cs">Сначала проверим компьютер. Диагностика локальная: данные об оборудовании не отправляются в облако.</p><div class="diagnostic-progress" id="aiHubProgress" hidden><span role="status">Проверяем компьютер…</span><span class="diagnostic-track" aria-hidden="true"><span class="diagnostic-cat">🐈</span></span></div><div id="aiHubStatus" class="panel" style="padding:14px;margin:10px 0">Запусти диагностику, чтобы подобрать модели для своего компьютера.</div><div id="aiHubModels" class="stack"></div><div class="mf"><button class="mb" id="aiHubRescan">Начать диагностику</button><button class="mb" id="aiHubClose">Закрыть</button></div>',function(){
   $('#aiHubClose').onclick=function(){if(mC)mC();};
  });
+ var status=$('#aiHubStatus'), models=$('#aiHubModels');
+ var progress=$('#aiHubProgress'), scanButton=$('#aiHubRescan');
  async function scan(){
-  $('#aiHubStatus').textContent='Сканирование системы…';
-  $('#aiHubModels').innerHTML='';
+  scanButton.disabled=true;
+  progress.hidden=false;
+  status.hidden=true;
+  models.innerHTML='';
   try{
    var hw,diag;
    if(invoke){var pair=await Promise.all([invoke('hardware_probe'),invoke('ai_diagnostics')]);hw=pair[0];diag=pair[1];}
@@ -1173,14 +1177,20 @@ async function openAiHub(){
     hw={architecture:navigator.userAgentData&&navigator.userAgentData.architecture||'browser',ram_total_mb:ram,ram_available_mb:0,disk_available_mb:0,gpu_vram_known:false,gpu_vram_available_mb:0};
     diag={cpu_model:'Браузер не раскрывает модель CPU',logical_cores:navigator.hardwareConcurrency||0,memory_bandwidth_gbps:null,bandwidth_method:'Браузер не предоставляет точное измерение пропускной способности RAM',gpu_name:null,gpu_vram_total_mb:null,gpu_vram_free_mb:null,gpu_detection:'VRAM недоступна для достоверного чтения из браузера'};
    }
-   renderAiHub(hw,diag);
-  }catch(e){$('#aiHubStatus').innerHTML='<div class="note e">'+esc(String(e))+'</div>';}
+   if(status.isConnected)await renderAiHub(hw,diag);
+  }catch(e){status.innerHTML='<div class="note e">'+esc(String(e))+'</div>';}
+  finally{
+   progress.hidden=true;
+   status.hidden=false;
+   scanButton.disabled=false;
+   scanButton.textContent='Повторить проверку';
+  }
  }
  function renderAiHub(hw,d){
   var ram=Number(hw.ram_available_mb||0)/1024,total=Number(hw.ram_total_mb||0)/1024;
   var vram=d.gpu_vram_free_mb==null?null:Number(d.gpu_vram_free_mb)/1024;
   var bw=d.memory_bandwidth_gbps;
-  $('#aiHubStatus').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+
+  status.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+
    '<div><div class="cs">Процессор</div><b>'+esc(d.cpu_model)+'</b><div class="cs">'+d.logical_cores+' логических потоков</div></div>'+
    '<div><div class="cs">ОЗУ</div><b>'+total.toFixed(1)+' ГБ всего</b><div class="cs">'+(ram?ram.toFixed(1)+' ГБ доступно':'Свободная память не раскрывается')+'</div></div>'+
    '<div><div class="cs">Пропускная способность</div><b>'+(bw==null?'Не измерена':bw.toFixed(1)+' GB/s')+'</b><div class="cs">'+esc(d.bandwidth_method||'')+'</div></div>'+
@@ -1203,12 +1213,13 @@ async function openAiHub(){
   var localModels=[];
   var base=$('#burl')?$('#burl').value:'http://127.0.0.1:11434';
   if(!approveAiEndpoint(base)){paintModels();return;}
-  fetch(base.replace(/\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)}).then(function(r){if(!r.ok)throw Error('offline');return r.json();}).then(function(j){
+  return fetch(base.replace(/\/+$/,'')+'/api/tags',{signal:AbortSignal.timeout(2500)}).then(function(r){if(!r.ok)throw Error('offline');return r.json();}).then(function(j){
    localModels=j.models||[];
    paintModels();
   }).catch(function(){paintModels();});
   function paintModels(){
-   $('#aiHubModels').innerHTML='<h4 style="margin:12px 0 6px">Рекомендации моделей</h4><div class="cs">Оценка памяти приблизительная для Q4-подобного квантования; фактический размер и требования зависят от тега, runtime и контекста. Совместимость с неизвестной VRAM не считается подтверждённой.</div>'+
+   if(!models.isConnected)return;
+   models.innerHTML='<h4 style="margin:12px 0 6px">Рекомендации моделей</h4><div class="cs">Оценка памяти приблизительная для Q4-подобного квантования; фактический размер и требования зависят от тега, runtime и контекста. Совместимость с неизвестной VRAM не считается подтверждённой.</div>'+
    ranked.map(function(x,i){
     var installed=localModels.find(function(n){return n.name===x.m.id;});
     var local=!!installed;
@@ -1224,24 +1235,24 @@ async function openAiHub(){
    }).join('');
    var onlinePanel=document.createElement('section');
    onlinePanel.innerHTML='<h4 style="margin:18px 0 6px">Интернет-каталог моделей</h4><div class="cs">Актуальные модели из Hugging Face. Популярность не означает совместимость: ExCodes показывает их отдельно от аппаратных рекомендаций.</div><div class="cs" id="aiHubOnline">Загружаем каталог…</div>';
-   $('#aiHubModels').appendChild(onlinePanel);
+   models.appendChild(onlinePanel);
+   var onlineResults=onlinePanel.querySelector('#aiHubOnline');
    fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&direction=-1&limit=8',{signal:AbortSignal.timeout(7000)}).then(function(response){if(!response.ok)throw Error('HTTP '+response.status);return response.json();}).then(function(items){
-    var target=$('#aiHubOnline');if(!target)return;
-    target.innerHTML=items.slice(0,8).map(function(item){var id=String(item.id||'');return '<div class="panel" style="padding:9px;margin:6px 0"><b>'+esc(id)+'</b><div class="cs">'+Number(item.downloads||0).toLocaleString('ru-RU')+' загрузок · проверь лицензию, размер и квантование</div><a href="https://huggingface.co/'+encodeURIComponent(id)+'" target="_blank" rel="noopener">Открыть карточку модели ↗</a></div>';}).join('')||'Каталог не вернул моделей';
-   }).catch(function(error){var target=$('#aiHubOnline');if(target)target.textContent='Каталог недоступен: '+String(error)+'. Аппаратная диагностика и локальные рекомендации доступны без него.';});
+    if(!onlineResults.isConnected)return;
+    onlineResults.innerHTML=items.slice(0,8).map(function(item){var id=String(item.id||'');return '<div class="panel" style="padding:9px;margin:6px 0"><b>'+esc(id)+'</b><div class="cs">'+Number(item.downloads||0).toLocaleString('ru-RU')+' загрузок · проверь лицензию, размер и квантование</div><a href="https://huggingface.co/'+encodeURIComponent(id)+'" target="_blank" rel="noopener">Открыть карточку модели ↗</a></div>';}).join('')||'Каталог не вернул моделей';
+   }).catch(function(error){if(onlineResults.isConnected)onlineResults.textContent='Каталог недоступен: '+String(error)+'. Аппаратная диагностика и локальные рекомендации доступны без него.';});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-pull]')).forEach(function(b){b.onclick=function(){confirm2('Загрузить локальную модель?','Модель '+b.dataset.aiPull+' будет загружена на этот компьютер через подключённый Ollama. Загрузка может занять несколько гигабайт.','Загрузить',function(){pullAiModel(b.dataset.aiPull,b);});};});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-copy]')).forEach(function(b){b.onclick=function(){copy('ollama pull '+b.dataset.aiCopy).then(function(){toast('Команда скопирована','ok');});};});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-use]')).forEach(function(b){b.onclick=function(){S.cfg.model=b.dataset.aiUse;S.cfg.demo=false;updateOllamaUI();saveSoon();if(mC)mC();connect(false);toast('Модель выбрана для редактора','ok');};});
    Array.prototype.slice.call(document.querySelectorAll('[data-ai-bench]')).forEach(function(b){b.onclick=function(){confirm2('Проверить скорость модели?','ExCodes отправит короткий тестовый запрос локальному Ollama, измерит генерацию токенов и время загрузки модели. Возможна высокая нагрузка на ПК.','Запустить тест',function(){benchmarkAiModel(b.dataset.aiBench,b);});};});
   }
  }
- $('#aiHubRescan').onclick=scan;
- await scan();
+ scanButton.onclick=scan;
 }
 $('#aiHubBtn').onclick=openAiHub;
 
 $('#modal').onclick=function(e){if(e.target===$('#modal')&&mC)mC();};
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(mC)mC();closeDrawer();}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#interfaceSettings').open){if(mC)mC();closeDrawer();}});
 function closeDrawer(){$('#drawer').hidden=true;$('#scrim').hidden=true;}
 $('#scrim').onclick=closeDrawer;
 function ask(title,val,validate,onOk,okLabel){
@@ -2230,6 +2241,7 @@ $('#pubBtn').onclick=function(){if(!S.session)return;go('pub');};
 $('#undoBtn').onclick=function(){if(nativeWorkspaceRoot){toast('Undo пока доступен только для workspace во внутренней памяти. Изменения на диске уже применены.','warn');return;}if(FS.undo()){after();snd('ok');clog('undo','warn');toast('Откат последнего изменения','warn');}else{snd('err');toast('Стек undo пуст','warn');}};
 $('#zipBtn').onclick=function(){exportZip();};
 $('#soundBtn').onclick=function(){S.cfg.sound=!S.cfg.sound;applyCfg();saveSoon();if(S.cfg.sound)snd('ok');};
+$('#settingsBtn').onclick=function(){ $('#interfaceSettings').showModal(); };
 $('#themeBtn').onclick=function(){S.cfg.theme=S.cfg.theme==='dark'?'light':'dark';applyCfg();saveSoon();snd('click');};
 $('#lockBtn').onclick=function(){lock(false);};
 $('#userPill').onclick=function(){if(S.session)go('vault');};
@@ -2315,7 +2327,7 @@ h.addEventListener('pointermove',function(e){if(!drag)return;var v=clamp(h0+(y0-
 h.addEventListener('pointerup',function(){if(drag){drag=false;saveSoon();}});
 h.addEventListener('pointercancel',function(){drag=false;});})();
 document.addEventListener('keydown',function(e){var mod=e.ctrlKey||e.metaKey;
-if(!S.session)return;
+if(!S.session||$('#interfaceSettings').open)return;
 if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();save();S.dirty={};renderTabs();snd('ok');toast('Снапшот сохранён','ok');clog('save snapshot','ok');if(S.cfg.autorun)runCurrent();}
 if(mod&&e.key==='Enter'&&document.activeElement!==$('#prompt')){e.preventDefault();go('ide');runCurrent();}
 if(mod&&e.key.toLowerCase()==='t'){e.preventDefault();go('qa');runTests();}
