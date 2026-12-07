@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ExCodes Desktop — Alpha 0.1</title>
+<title>ExCodes</title>
 <meta name="description" content="ExCodes: среда разработки, Vault, тесты и локальный AI Hub.">
 <style>
 @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.woff2') format('woff2')}
@@ -645,9 +645,8 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <main>
 <section id="gate">
 <div class="gw">
-<span class="badge"><span class="led"></span>Один HTML-файл · 11 языков · бесплатно</span>
-<h1>Всё в одном.<br><em>Ничего не платишь.</em></h1>
-<p class="lead">Редактор, хранилище, лаборатория тестов и ИИ-агент — собраны в один файл. Открывается двойным кликом, публикуется на GitHub Pages бесплатно.</p>
+<h1>Твоя среда<br><em>разработки.</em></h1>
+<p class="lead">Открывай папки проектов, редактируй код и запускай программы прямо в ExCodes.</p>
 <div class="mods">
 <div class="mod"><div class="ic" style="background:linear-gradient(135deg,var(--pr),var(--mg))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg></div><b>IDE + среда запуска</b><span>11 языков, запуск JS, превью</span></div>
 <div class="mod"><div class="ic" style="background:linear-gradient(135deg,var(--cy),var(--li))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><b>QA Lab</b><span><span id="gateTestN">46</span> проверок</span></div>
@@ -2029,7 +2028,7 @@ clog('export zip: '+files.length,'ok');snd('ok');toast('ZIP скачан: '+file
 function renderHome(){
 var tp=0,tf=0;SUITES.forEach(function(s){var st=suiteStat(s);tp+=st.p;tf+=st.f;});
 var encN=S.projects.filter(function(p){return p.enc;}).length;
-var h='<div class="hero"><h2>Привет, '+esc((S.profile&&S.profile.name)||'разработчик')+'</h2><p>Всё собрано в один файл: редактор, песочница, хранилище, тесты и агент. Работает офлайн, публикуется бесплатно.</p>'+
+var h='<div class="hero"><h2>Привет, '+esc((S.profile&&S.profile.name)||'разработчик')+'</h2><p>Открой папку проекта или создай файл, чтобы начать работу.</p>'+
 '<div class="qbar"><button class="tb p big" data-go="ide">Открыть редактор</button><button class="tb big" data-go="qa">Прогнать тесты</button><button class="tb big" data-go="pub">Опубликовать</button></div></div>';
 h+='<div class="stats">'+
 '<div class="stat" style="--c:var(--pr)"><span>Файлов в проекте</span><b>'+FS.files().length+'</b><i>'+fbytes(FS.bytes())+'</i></div>'+
@@ -2332,7 +2331,7 @@ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)S.c
 $('#gateTestN').textContent=totalTests();
 applyCfg();renderLangGrid();renderTree();renderTabs();renderEditor();computeProblems();updateCtx();
 if(innerWidth<=1040){$('#sideClose').style.display='grid';$('#agentClose').style.display='grid';}
-clog('ExCodes Alpha 0.3 запущен · файлов: '+FS.files().length+' · 11 языков · всё в одном файле','ok');
+clog('ExCodes запущен · файлов: '+FS.files().length','ok');
 if(S.session&&S.profile&&S.KEY){$('#gate').hidden=true;$('#app').hidden=false;$('#lockBtn').hidden=false;
 S.view='home';renderRail();switchView();renderHome();
 if(!S.chat.length)S.chat=[{role:'agent',text:'С возвращением! Скажи «исправь», «тесты», «readme», «объясни» или «запусти».'}];

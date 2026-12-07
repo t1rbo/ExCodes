@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="6 5 128 128">
+  <title>ExCodes</title>
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b58cff"/><stop offset=".55" stop-color="#8054ee"/><stop offset="1" stop-color="#32d7e8"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d8ccff"/></linearGradient>
+  </defs>
+  <g>
+ <path d="M70 13 119 41v56l-49 28-49-28V41Z" fill="#211934" stroke="url(#frame)" stroke-width="6" stroke-linejoin="round"/>
+ <path d="M53 39h39v11H66v12h24v11H66v12h27v11H53Z" fill="url(#metal)"/>
+</g>
+</svg>

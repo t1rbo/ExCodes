@@ -9,7 +9,7 @@
   "app": {
     "windows": [
       {
-        "title": "ExCodes Desktop — Alpha 0.1",
+        "title": "ExCodes",
         "width": 1440,
         "height": 900,
         "minWidth": 960,

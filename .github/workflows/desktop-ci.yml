@@ -52,7 +52,7 @@ jobs:
 
       - name: Generate platform icons from the original ExCodes logo
         working-directory: apps/desktop
-        run: npx tauri icon ../../assets/branding/excodes-app-icon.svg --output src-tauri/icons
+        run: npx tauri icon ui/excodes-window-icon.svg --output src-tauri/icons
 
       - name: Validate embedded JavaScript in desktop and web IDEs
         shell: bash

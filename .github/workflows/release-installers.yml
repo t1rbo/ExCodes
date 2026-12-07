@@ -83,7 +83,7 @@ jobs:
 
       - name: Generate platform icon formats from the original ExCodes logo
         working-directory: ${{ env.APP_DIR }}
-        run: npx tauri icon ../../assets/branding/excodes-app-icon.svg --output src-tauri/icons
+        run: npx tauri icon ui/excodes-window-icon.svg --output src-tauri/icons
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2

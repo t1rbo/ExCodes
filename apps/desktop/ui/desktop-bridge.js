@@ -4,6 +4,24 @@
 
   var invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
 
+  if (typeof invoke === "function") {
+    var themeRoot = document.documentElement;
+    var dark;
+    function syncWindowTheme() {
+      var next = themeRoot.dataset.theme === "dark";
+      if (next === dark) return;
+      dark = next;
+      invoke("sync_window_theme", { dark: next }).catch(function (error) {
+        console.warn("Could not sync the window theme:", error);
+      });
+    }
+    new MutationObserver(syncWindowTheme).observe(themeRoot, {
+      attributes: true,
+      attributeFilter: ["data-theme"]
+    });
+    syncWindowTheme();
+  }
+
   // Native execution bridge. The Rust host starts a bounded child process; it
   // does not execute user source inside the IDE process.
   window.ExCodesDesktop = {
