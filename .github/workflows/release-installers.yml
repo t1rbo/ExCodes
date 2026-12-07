@@ -37,7 +37,7 @@ jobs:
             bundles: nsis
             artifact: excodes-windows-x64
           - name: macOS Universal (DMG)
-            os: macos-latest
+            os: macos-15
             target: universal-apple-darwin
             bundles: dmg
             artifact: excodes-macos-universal
