@@ -159,3 +159,42 @@
 #vIde[data-focus="on"] > #agent {
   display: none;
 }
+
+/* Keep the file target and its actions in fixed positions. */
+.tn .tree-open {
+  min-width: 0;
+  flex: 1 1 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 3px 0 0;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tn .tree-details {
+  flex: 0 0 28px;
+  min-height: 28px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--mu);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tn .tree-details:hover {
+  background: var(--ps);
+  border-color: var(--pb);
+  color: var(--pr);
+}
+.tn button:focus-visible {
+  outline: 2px solid var(--pr);
+  outline-offset: 1px;
+}
