@@ -178,12 +178,12 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 .fi{width:14px;height:14px;flex:0 0 auto}
 .lb{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'JBM',monospace;font-size:11.5px}
 .sz{font-size:9.5px;color:var(--mu);font-family:'JBM',monospace}
-.ta{display:none;gap:2px}
-.tn:hover .ta{display:flex}
-.ta button{width:20px;height:20px;border:none;background:none;border-radius:6px;color:var(--mu);display:grid;place-items:center}
-.ta button:hover{background:var(--ps);color:var(--pr)}
-.ta button.d:hover{background:var(--ers);color:var(--er)}
-.ta svg{width:11px;height:11px}
+
+
+
+
+
+
 .cb{width:13px;height:13px;accent-color:var(--pr);flex:0 0 auto;cursor:pointer}
 .kids{margin-left:11px;border-left:1px solid var(--bd);padding-left:4px}
 .empty{padding:26px 14px;text-align:center;color:var(--mu);font-size:12px;line-height:1.6}
@@ -493,17 +493,17 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 .tn .fi{width:17px;height:17px}
 .lb{font-size:12px;line-height:1.45;padding:4px 0;min-width:0}
 .sz{font-size:10px;padding:0 3px}
-.ta{gap:3px}
-.ta button{width:28px;height:28px;border-radius:8px}
-.tn:hover .ta,.tn:focus-within .ta{display:flex}
+
+
+
 .kids{margin-left:14px;padding-left:6px;border-left:1px solid var(--bd2)}
 .ph,.sfoot{background:color-mix(in srgb,var(--sf) 92%,transparent)}
 .tb{min-height:35px;border-radius:11px}
 .tb.big{min-height:43px}
 .card,.panel{border-radius:20px}
-@media(hover:none){.tn .ta{display:flex}.ta button{width:30px;height:30px}}
+@media(hover:none){}
 @media(max-width:1240px){:root{--side:232px;--agent:300px}}
-@media(max-width:640px){:root{--rail:48px;--row:42px}.tn{min-height:42px}.ta button{width:30px;height:30px}}
+@media(max-width:640px){:root{--rail:48px;--row:42px}.tn{min-height:42px}}
 
 
 /* ExCodes premium desktop system — unified surfaces, contrast and spacing */
@@ -576,7 +576,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 .tn{min-height:39px;border-radius:9px;padding-left:9px;padding-right:7px;margin:2px 0}
 .tn:hover{background:var(--sf2);border-color:var(--bd)}
 .tn.act{background:var(--ps);border-color:var(--pb);color:var(--pd);box-shadow:inset 2px 0 0 var(--pr)}
-.tn .ta button{width:28px;height:28px}
+
 #tabs{background:var(--sf2);border-color:var(--bd);min-height:38px}
 .tab{height:38px;padding:0 14px;background:transparent;border-color:var(--bd);font-size:11px}
 .tab.act{background:var(--code);color:var(--pd)}
@@ -671,7 +671,8 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <div class="view" id="vIde" hidden>
 <aside id="side">
 <div class="ph">
-<span class="pt">Проводник</span>\n<button class="mi" id="wsOpen" title="Открыть папку на компьютере" style="width:auto;padding:0 8px;font-size:10px">Открыть папку</button>
+<span class="pt">Проводник</span>
+<button class="mi" id="wsOpen" title="Открыть папку на компьютере" style="width:auto;padding:0 8px;font-size:10px">Открыть папку</button>
 <button class="mi" id="nfBtn" title="Новый файл"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></svg></button>
 <button class="mi" id="ndBtn" title="Новая папка"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
 <button class="mi" id="bulkBtn" title="Массовый выбор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></button>
@@ -925,7 +926,7 @@ var re=new RegExp('('+cmr+')|('+str+')|(\\b\\d+(?:\\.\\d+)?\\b)|(\\b(?:'+L.kw.jo
 return esc(src).replace(re,function(m,c,s,n,k){
 if(c)return '<span class="tc">'+m+'</span>';if(s)return '<span class="ts">'+m+'</span>';
 if(n)return '<span class="tnum">'+m+'</span>';if(k)return '<span class="tk">'+m+'</span>';return m;});}
-function gutterLines(s){return String(s).split('\\n').length;}
+function gutterLines(s){return String(s).split(/\r\n|\r|\n/).length;}
 function lint(path,content,langId){
 var L=langId?(LANGS.filter(function(x){return x.id===langId;})[0]||LANGS[0]):langOf(path);
 if(L.id==='markdown'||L.id==='json')return[];
@@ -1451,8 +1452,8 @@ function renderEditor(){var has=!!S.active&&!!FS.get(S.active);
 $('#edempty').hidden=has;$('#edbox').hidden=!has;if(!has)return;
 codeEl.value=FS.read(S.active);paint();}
 function paint(){var v=codeEl.value;
-if(S.cfg.hl)hlEl.innerHTML=highlight(v,langOf(S.active||''))+'\\n';else hlEl.textContent=v+'\\n';
-var n=gutterLines(v),g='';for(var i=1;i<=n;i++)g+=i+'\\n';gutEl.textContent=g;syncScroll();updatePos();}
+if(S.cfg.hl)hlEl.innerHTML=highlight(v,langOf(S.active||''))+'\n';else hlEl.textContent=v+'\n';
+var n=gutterLines(v),g='';for(var i=1;i<=n;i++)g+=i+'\n';gutEl.textContent=g;syncScroll();updatePos();}
 function syncScroll(){hlEl.scrollTop=codeEl.scrollTop;hlEl.scrollLeft=codeEl.scrollLeft;gutEl.scrollTop=codeEl.scrollTop;}
 codeEl.addEventListener('scroll',syncScroll);
 codeEl.addEventListener('input',function(){if(!S.active)return;FS.rewrite(S.active,codeEl.value);S.dirty[S.active]=true;
@@ -1462,7 +1463,7 @@ codeEl.addEventListener('keydown',function(e){if(e.key==='Tab'){e.preventDefault
 var s=codeEl.selectionStart,en=codeEl.selectionEnd,pad='';for(var i=0;i<S.cfg.tab;i++)pad+=' ';
 codeEl.value=codeEl.value.slice(0,s)+pad+codeEl.value.slice(en);codeEl.selectionStart=codeEl.selectionEnd=s+pad.length;
 codeEl.dispatchEvent(new Event('input'));}});
-function updatePos(){var v=codeEl.value.slice(0,codeEl.selectionStart||0),ln=v.split('\\n');
+function updatePos(){var v=codeEl.value.slice(0,codeEl.selectionStart||0),ln=v.split('\n');
 var sel=Math.abs((codeEl.selectionEnd||0)-(codeEl.selectionStart||0));
 $('#stPos').textContent='Ln '+ln.length+', Col '+(ln[ln.length-1].length+1)+(sel?' · '+sel:'');}
 function gotoLine(line){var v=codeEl.value.split('\\n'),idx=0;for(var i=0;i<Math.min(line-1,v.length);i++)idx+=v[i].length+1;
@@ -1485,21 +1486,45 @@ function dirOk(p){if(!q)return true;return FS.files().some(function(f){return f.
 function build(node,path,depth,cont){FS.keys(node).forEach(function(k){
 var p=path?path+'/'+k:k,n=node.children[k];
 if(q){if(n.type==='file'&&p.toLowerCase().indexOf(q)<0)return;if(n.type==='dir'&&!dirOk(p))return;}
-var row=document.createElement('div');row.className='tn'+(n.type==='dir'&&S.open[p]?' open':'')+(p===S.active?' act':'');row.tabIndex=0;row.setAttribute('role','treeitem');row.setAttribute('aria-label',(n.type==='dir'?'Папка ':'Файл ')+k);row.setAttribute('aria-selected',p===S.active?'true':'false');if(n.type==='dir')row.setAttribute('aria-expanded',S.open[p]?'true':'false');
-row.style.paddingLeft=(6+depth*4)+'px';row.draggable=true;row.dataset.p=p;
-row.innerHTML=(S.bulk?'<input type="checkbox" class="cb" data-chk="'+esc(p)+'"'+(S.sel[p]?' checked':'')+'>':'')+
+var row=document.createElement('div');
+row.className='tn'+(n.type==='dir'&&S.open[p]?' open':'')+(p===S.active?' act':'');
+row.setAttribute('role','treeitem');
+row.setAttribute('aria-selected',String(p===S.active));
+if(n.type==='dir')row.setAttribute('aria-expanded',String(!!S.open[p]));
+row.style.paddingLeft=(6+depth*4)+'px';
+row.draggable=true;
+row.dataset.p=p;
+row.innerHTML=(S.bulk?'<input type="checkbox" class="cb"'+(S.sel[p]?' checked':'')+'>':'')+
+'<button type="button" class="tree-open">'+
 (n.type==='dir'?I_CH:'<span class="tw"></span>')+'<span style="color:'+langOf(p).c+';display:flex">'+(n.type==='dir'?I_DIR:I_FILE)+'</span>'+
 '<span class="lb">'+esc(k)+'</span>'+(n.type==='file'?'<span class="sz">'+fbytes((n.content||'').length)+'</span>':'')+
-'<span class="ta">'+(n.type==='dir'?'<button data-a="nf" title="Файл внутри"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>':'')+
-'<button data-a="i" title="Инспектор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg></button>'+
-'<button data-a="r" title="Переименовать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></button>'+
-'<button data-a="d" class="d" title="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button></span>';
-row.addEventListener('keydown',function(e){if(e.target!==row)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click();}});
-row.onclick=function(e){var ck=e.target.closest('[data-chk]');
-if(ck){e.stopPropagation();if(ck.checked)S.sel[p]=true;else delete S.sel[p];updateBulk();return;}
-var a=e.target.closest('[data-a]');
-if(a){e.stopPropagation();var t=a.dataset.a;if(t==='nf')newFile(p);if(t==='i')fileDrawer(p);if(t==='r')renameNode(p);if(t==='d')delNode(p);return;}
-if(n.type==='dir'){S.open[p]=!S.open[p];renderTree();saveSoon();}else openFile(p);};
+'</button><button type="button" class="tree-details" title="Действия">⋯</button>';
+var checkbox=row.querySelector('.cb');
+if(checkbox){
+ checkbox.setAttribute('aria-label','Выбрать '+k);
+ checkbox.onchange=function(){if(checkbox.checked)S.sel[p]=true;else delete S.sel[p];updateBulk();};
+}
+var openButton=row.querySelector('.tree-open');
+openButton.setAttribute('aria-label',(n.type==='dir'?'Папка ':'Открыть файл ')+k);
+row.onclick=function(e){if(e.target===row)openButton.click();};
+openButton.onclick=function(){
+ if(n.type==='dir'){
+  var restoreFocus=document.activeElement===openButton;
+  S.open[p]=!S.open[p];
+  renderTree();
+  if(restoreFocus){
+   var restored=box.querySelector('[data-p="'+CSS.escape(p)+'"] .tree-open');
+   if(restored)restored.focus({preventScroll:true});
+  }
+  saveSoon();
+ }else{
+  openFile(p);
+  codeEl.focus({preventScroll:true});
+ }
+};
+var detailsButton=row.querySelector('.tree-details');
+detailsButton.setAttribute('aria-label','Действия для '+k);
+detailsButton.onclick=function(){fileDrawer(p);};
 row.addEventListener('dragstart',function(e){e.dataTransfer.setData('text/exc',p);e.dataTransfer.effectAllowed='move';row.classList.add('drag');});
 row.addEventListener('dragend',function(){row.classList.remove('drag');});
 row.addEventListener('dragover',function(e){if(n.type==='dir'){e.preventDefault();row.classList.add('over');}});
@@ -1542,9 +1567,11 @@ d.innerHTML='<h3>'+esc(p.split('/').pop())+'</h3><div class="ds">'+esc(p)+'</div
 '<div class="m"><span>Язык</span><b>'+esc(L.n)+'</b></div><div class="m"><span>Размер</span><b>'+fbytes((n.content||'').length)+'</b></div>'+
 '<div class="m"><span>Строк</span><b>'+gutterLines(n.content||'')+'</b></div><div class="m"><span>Тип</span><b>'+(n.type==='dir'?'папка':'файл')+'</b></div></div>'+
 '<div class="da">'+(n.type==='file'?'<button data-d="o">Открыть в редакторе</button><button data-d="dl">Скачать файл</button>':'')+
+(n.type==='dir'?'<button data-d="nf">Создать файл внутри</button>':'')+
 '<button data-d="dup">Дублировать</button><button data-d="r">Переименовать</button><button data-d="d" class="d">Удалить</button><button data-d="c">Закрыть</button></div>';
 $$('#drawer [data-d]').forEach(function(b){b.onclick=function(){var a=b.dataset.d;closeDrawer();
 if(a==='o')openFile(p);
+if(a==='nf')newFile(p);
 if(a==='dl')dl(new Blob([n.content||''],{type:'text/plain'}),p.split('/').pop());
 if(a==='dup'){var np=p.replace(/(\.[^.]+)?$/,'-copy$1'),i=1;while(FS.get(np))np=p.replace(/(\.[^.]+)?$/,'-copy'+(++i)+'$1');
 FS.snap();var r=n.type==='file'?FS.write(np,n.content,true):FS.mkdir(np,true);
