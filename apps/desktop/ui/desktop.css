@@ -130,3 +130,32 @@
 @media (prefers-reduced-motion: reduce) {
   .diagnostic-cat { animation: none; }
 }
+
+/* Keep the editor, its tabs and the run output visible in focus mode. */
+.editor-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  align-items: stretch;
+  background: var(--sf2);
+  border-bottom: 1px solid var(--bd);
+}
+.editor-toolbar #tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
+#editorFocusBtn {
+  flex: 0 0 auto;
+  align-self: center;
+  margin: 3px 6px;
+  padding-inline: 8px;
+  height: 30px;
+}
+#vIde[data-focus="on"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+#vIde[data-focus="on"] > #side,
+#vIde[data-focus="on"] > #agent {
+  display: none;
+}
