@@ -1412,30 +1412,86 @@ paint();updateStatus();updateOllamaUI();}
 var nativeWorkspaceRoot=null;
 function nativeInvoke(name,args){var api=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;if(!api)throw new Error('Открой установленную desktop-версию ExCodes');return api(name,args||{});}
 async function openNativeWorkspace(path){
-  var root=await nativeInvoke('workspace_open_directory',{path:path});
-  FS.root={type:'dir',content:'',children:{}};FS.stack=[];S.tabs=[];S.active=null;S.dirty={};S.open={};nativeWorkspaceRoot=root;
-  async function loadDir(rel){
-    var entries=await nativeInvoke('workspace_list_directory',{path:rel||null});
-    for(var i=0;i<entries.length;i++){
-      var item=entries[i];
-      if(item.kind==='dir'){FS.mkdir(item.path,true);S.open[item.path]=true;await loadDir(item.path);}
-      else if(item.kind==='file'&&item.size<=5*1024*1024){
-        try{var data=await nativeInvoke('workspace_read_file',{path:item.path});FS.write(item.path,data,true);}catch(err){console.warn('Пропущен файл '+item.path,err);}
+  var wasReadOnly=codeEl.readOnly;
+  codeEl.readOnly=true;
+  try{
+    await flushNativeSaves();
+    var root=await nativeInvoke('workspace_open_directory',{path:path});
+    FS.root={type:'dir',content:'',children:{}};FS.stack=[];S.tabs=[];S.active=null;S.dirty={};S.open={};nativeWorkspaceRoot=root;
+    async function loadDir(rel){
+      var entries=await nativeInvoke('workspace_list_directory',{path:rel||null});
+      for(var i=0;i<entries.length;i++){
+        var item=entries[i];
+        if(item.kind==='dir'){FS.mkdir(item.path,true);S.open[item.path]=true;await loadDir(item.path);}
+        else if(item.kind==='file'&&item.size<=5*1024*1024){
+          try{var data=await nativeInvoke('workspace_read_file',{path:item.path});FS.write(item.path,data,true);}catch(err){console.warn('Пропущен файл '+item.path,err);}
+        }
       }
     }
+    await loadDir('');
+    after();go('ide');toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
+  }finally{
+    codeEl.readOnly=wasReadOnly;
   }
-  await loadDir('');
-  after();go('ide');toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
 }
-function nativeMutate(name,args){return nativeWorkspaceRoot?nativeInvoke(name,args):Promise.resolve();}
-var nativeSaveTimer=null;
+async function nativeMutate(name,args){
+  if(!nativeWorkspaceRoot)return;
+  if(name!=='workspace_rename_entry'&&name!=='workspace_delete_entry')return nativeInvoke(name,args);
+  var wasReadOnly=codeEl.readOnly;
+  codeEl.readOnly=true;
+  try{
+    await flushNativeSaves();
+    return await nativeInvoke(name,args);
+  }finally{
+    codeEl.readOnly=wasReadOnly;
+  }
+}
+var nativeSaves=new Map();
 function scheduleNativeSave(path,content){
   if(!nativeWorkspaceRoot)return;
-  clearTimeout(nativeSaveTimer);
-  nativeSaveTimer=setTimeout(async function(){
-    try{await nativeInvoke('workspace_write_file',{path:path,content:content});delete S.dirty[path];renderTabs();toast('Сохранено на диске: '+path,'ok');}
-    catch(err){toast('Ошибка сохранения на диск: '+String(err),'err');}
-  },500);
+  var entry=nativeSaves.get(path);
+  if(!entry){
+    entry={content:content,timer:null,saving:null};
+    nativeSaves.set(path,entry);
+  }
+  entry.content=content;
+  armNativeSave(path,entry);
+}
+function armNativeSave(path,entry){
+  clearTimeout(entry.timer);
+  entry.timer=setTimeout(function(){writeNativeSave(path,entry);},500);
+}
+function writeNativeSave(path,entry){
+  clearTimeout(entry.timer);
+  entry.timer=null;
+  if(entry.saving)return entry.saving;
+  var content=entry.content;
+  entry.saving=Promise.resolve().then(function(){
+    return nativeInvoke('workspace_write_file',{path:path,content:content});
+  }).then(function(){
+    if(entry.content===content){
+      clearTimeout(entry.timer);
+      nativeSaves.delete(path);
+      delete S.dirty[path];
+      renderTabs();
+      toast('Сохранено на диске: '+path,'ok');
+    }
+    return true;
+  }).catch(function(error){
+    toast('Ошибка сохранения '+path+': '+String(error),'err');
+    return false;
+  }).finally(function(){
+    entry.saving=null;
+    if(entry.content!==content&&entry.timer===null)armNativeSave(path,entry);
+  });
+  return entry.saving;
+}
+async function flushNativeSaves(){
+  while(nativeSaves.size){
+    var entries=Array.from(nativeSaves);
+    var saved=await Promise.all(entries.map(function(pair){return writeNativeSave(pair[0],pair[1]);}));
+    if(saved.includes(false))throw new Error('Не удалось записать правки на диск');
+  }
 }
 var codeEl=$('#code'),hlEl=$('#hl'),gutEl=$('#gut');
 function openFile(p){var n=FS.get(p);if(!n||n.type!=='file')return;
@@ -1446,7 +1502,7 @@ function renderTabs(){var t=$('#tabs');t.innerHTML='';
 S.tabs.forEach(function(p){var b=document.createElement('button');b.className='tab'+(p===S.active?' act':'');
 b.innerHTML=(S.dirty[p]?'<span class="dr"></span>':'')+'<span>'+esc(p.split('/').pop())+'</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
 b.onclick=function(e){if(e.target.closest('.x'))closeTab(p);else openFile(p);};t.appendChild(b);});}
-function closeTab(p){S.tabs=S.tabs.filter(function(x){return x!==p;});delete S.dirty[p];
+function closeTab(p){S.tabs=S.tabs.filter(function(x){return x!==p;});if(!nativeWorkspaceRoot)delete S.dirty[p];
 if(S.active===p)S.active=S.tabs[S.tabs.length-1]||null;renderTabs();renderEditor();saveSoon();}
 function renderEditor(){var has=!!S.active&&!!FS.get(S.active);
 $('#edempty').hidden=has;$('#edbox').hidden=!has;if(!has)return;
@@ -2495,7 +2551,17 @@ e.preventDefault();
 if(!e.repeat)toggleEditorFocus();
 return;
 }
-if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();save();S.dirty={};renderTabs();snd('ok');toast('Снапшот сохранён','ok');clog('save snapshot','ok');if(S.cfg.autorun)runCurrent();}
+if(mod&&e.key.toLowerCase()==='s'){
+e.preventDefault();
+if(e.repeat)return;
+save();
+if(nativeWorkspaceRoot){
+  flushNativeSaves().then(function(){if(S.cfg.autorun)runCurrent();}).catch(function(error){clog(String(error),'err');});
+}else{
+  S.dirty={};renderTabs();snd('ok');toast('Снапшот сохранён','ok');clog('save snapshot','ok');
+  if(S.cfg.autorun)runCurrent();
+}
+}
 if(mod&&e.key==='Enter'&&document.activeElement!==$('#prompt')){e.preventDefault();go('ide');runCurrent();}
 if(mod&&e.key.toLowerCase()==='t'){e.preventDefault();go('qa');runTests();}
 if(mod&&e.key.toLowerCase()==='p'){e.preventDefault();quickOpen();}
