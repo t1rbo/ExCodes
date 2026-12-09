@@ -234,6 +234,8 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 .stb .c{font-family:'JBM',monospace;font-size:9.5px;margin-left:4px;opacity:.85}
 .sb{flex:1;min-height:0;overflow:auto;padding:5px 12px 12px;font-family:'JBM',monospace;font-size:11.5px;line-height:1.75}
 .cl{display:flex;gap:8px}
+.cl .console-location{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;cursor:pointer}
+.cl .console-location:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
 .cl .t{color:var(--mu);flex:0 0 auto}
 .cl.ok .m{color:var(--ok)}.cl.warn .m{color:var(--wn)}.cl.err .m{color:var(--er)}.cl.ai .m{color:var(--pr)}
 #pv{flex:1;min-height:0;display:none;background:#fff;border-top:1px solid var(--bd)}
@@ -1473,9 +1475,14 @@ $('#mo').onclick=go;i.onkeydown=function(ev){if(ev.key==='Enter')go();};});}
 function confirm2(title,sub,okLabel,onOk,danger){
 modal('<h3>'+esc(title)+'</h3><p class="ms">'+esc(sub)+'</p><div class="mf"><button class="mb" id="mc">Отмена</button><button class="mb '+(danger?'d':'ok')+'" id="mo">'+esc(okLabel)+'</button></div>',function(){
 $('#mc').onclick=mC;$('#mo').onclick=function(){mC();onOk();};});}
-function clog(m,k){S.con.push({t:nowT(),m:m,k:k||'info'});if(S.con.length>400)S.con.shift();
+function clog(m,k,onOpen){S.con.push({t:nowT(),m:m,k:k||'info'});if(S.con.length>400)S.con.shift();
 var b=$('#conBody'),el=document.createElement('div');el.className='cl '+(k||'info');
-el.innerHTML='<span class="t">'+nowT()+'</span><span class="m">'+esc(m)+'</span>';
+el.innerHTML='<span class="t">'+nowT()+'</span>';
+var message=document.createElement(onOpen?'button':'span');
+message.className=onOpen?'m console-location':'m';
+message.textContent=m;
+if(onOpen){message.type='button';message.onclick=onOpen;}
+el.appendChild(message);
 b.appendChild(el);while(b.children.length>300)b.removeChild(b.firstChild);b.scrollTop=b.scrollHeight;
 $('#cCon').textContent=S.con.length;updateCtx();}
 /* ============ cfg ============ */
@@ -1624,8 +1631,15 @@ codeEl.dispatchEvent(new Event('input'));}});
 function updatePos(){var v=codeEl.value.slice(0,codeEl.selectionStart||0),ln=v.split('\n');
 var sel=Math.abs((codeEl.selectionEnd||0)-(codeEl.selectionStart||0));
 $('#stPos').textContent='Ln '+ln.length+', Col '+(ln[ln.length-1].length+1)+(sel?' · '+sel:'');}
-function gotoLine(line){var v=codeEl.value.split('\\n'),idx=0;for(var i=0;i<Math.min(line-1,v.length);i++)idx+=v[i].length+1;
-codeEl.focus();codeEl.setSelectionRange(idx,idx);codeEl.scrollTop=Math.max(0,(line-3)*Math.round(S.cfg.fs*1.62));syncScroll();updatePos();}
+function gotoLine(line){
+  var lines=codeEl.value.split('\n'),target=Math.max(1,Math.min(line,lines.length)),offset=0;
+  for(var i=0;i<target-1;i++)offset+=lines[i].length+1;
+  codeEl.focus();
+  codeEl.setSelectionRange(offset,offset);
+  codeEl.scrollTop=Math.max(0,(target-3)*Math.round(S.cfg.fs*1.62));
+  syncScroll();
+  updatePos();
+}
 var probT=null;
 function computeProblems(){var all=[];FS.files().forEach(function(p){all=all.concat(lint(p,FS.read(p)));});
 S.probs=all.slice(0,250);renderProblems();updateStatus();updateCtx();}
@@ -1851,6 +1865,48 @@ return doc;}
 function refreshPreview(){var d=previewDoc(),f=$('#pvf');
 if(!d){f.srcdoc='<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><style>body{font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;background:#f7f5fc;color:#6b6478;text-align:center;padding:20px}</style></head><body><div><h2 style="color:#17102b">Нет HTML-файла</h2><p>Создай index.html, чтобы увидеть живое превью.</p></div></body></html>';return;}
 f.srcdoc=d;}
+var PYTHON_ERROR_HINTS=new Map([
+  ['SyntaxError','Проверь синтаксис в этой строке и строкой выше. Часто пропущены двоеточие, кавычка или скобка.'],
+  ['IndentationError','Проверь отступы внутри блока. Обычно в Python используют четыре пробела.'],
+  ['TabError','Замени табуляцию на пробелы и выровняй отступы внутри блока.'],
+  ['ModuleNotFoundError','Проверь имя модуля. Если это сторонний пакет, установи его в тот интерпретатор Python, которым запускается файл.'],
+  ['ImportError','Проверь имя импорта и версию пакета. Для своих модулей проверь, что они доступны в каталоге запуска.'],
+  ['NameError','Проверь написание имени и объяви переменную или функцию до её использования.'],
+  ['TypeError','Проверь типы значений или количество аргументов, которые передаются функции.'],
+  ['IndexError','Проверь длину списка и индекс элемента. Первый индекс в Python — 0.'],
+  ['ZeroDivisionError','Проверь, где делитель становится нулём.'],
+  ['FileNotFoundError','Проверь имя и путь к файлу. При запуске ExCodes рабочая папка может отличаться от папки проекта.']
+]);
+function normalizeTracePath(path){
+  var normalized=path.replace(/\\/g,'/').replace(/^\/\/\?\//,'');
+  return /^[a-z]:\//i.test(normalized)?normalized.toLowerCase():normalized;
+}
+function logPythonError(stderr,sourcePath,projectPath,workspace){
+  var expected=normalizeTracePath(sourcePath),basename=expected.split('/').pop();
+  var hint,matched=false;
+  stderr.split(/\r?\n/).filter(Boolean).slice(-300).forEach(function(rawLine){
+    var line=rawLine.replace(/\x1b\[[0-9;]*m/g,'');
+    var frame=line.match(/^\s*File "(.+)", line ([1-9]\d*)(?:, in .+)?\s*$/);
+    var framePath=frame&&normalizeTracePath(frame[1]);
+    if(frame&&(framePath===expected||framePath===basename)){
+      var number=Number(frame[2]);
+      matched=true;
+      clog(projectPath+':'+number,'err',function(){
+        if(FS.root!==workspace||!FS.get(projectPath)||FS.get(projectPath).type!=='file'){
+          toast('Открой проект с этим файлом и повтори запуск','warn');
+          return;
+        }
+        openFile(projectPath);
+        gotoLine(number);
+      });
+    }else{
+      clog(line,'err');
+    }
+    var exception=line.match(/^([A-Za-z]+)(?::|$)/);
+    if(exception)hint=PYTHON_ERROR_HINTS.get(exception[1]);
+  });
+  if(matched&&hint)clog('Подсказка Python. '+hint,'warn');
+}
 function runCurrent(){if(!S.active){toast('Открой файл для запуска','warn');snd('err');return;}
 $('#sand').classList.remove('col');var L=langOf(S.active);clog('run '+S.active+' ('+L.n+')','info');snd('run');
 logAct('run','Sandbox: запуск '+S.active,'info');
@@ -1873,11 +1929,15 @@ worker.postMessage(src);}
 else{setSb('console');
 if(window.ExCodesDesktop&&window.ExCodesDesktop.isNative&&typeof window.ExCodesDesktop.runSource==='function'){
 if(!window.confirm('ВНИМАНИЕ: программа будет запущена как обычный процесс с правами вашей учётной записи. Сейчас ExCodes не изолирует её от файлов, сети и других ресурсов системы. Запускайте только доверенный код. Продолжить?'))return;
-var nativePath=S.active,nativeSource=FS.read(S.active);
+var nativePath=S.active,nativeSource=FS.read(S.active),runWorkspace=FS.root;
 clog('Запуск отдельного процесса: '+L.n,'info');
 window.ExCodesDesktop.runSource(nativePath,nativeSource).then(function(r){
 (r.stdout||'').split(/\r?\n/).filter(Boolean).slice(0,300).forEach(function(line){clog(line,'info');});
-(r.stderr||'').split(/\r?\n/).filter(Boolean).slice(0,300).forEach(function(line){clog(line,'err');});
+if(L.id==='python'&&r.source_path&&!r.timed_out&&r.exit_code!==0){
+  logPythonError(r.stderr||'',r.source_path,nativePath,runWorkspace);
+}else{
+  (r.stderr||'').split(/\r?\n/).filter(Boolean).slice(0,300).forEach(function(line){clog(line,'err');});
+}
 if(r.timed_out){clog('Остановлено: превышен лимит времени.','err');toast('Программа остановлена по таймауту','err');}
 else if(r.exit_code===0){clog('Процесс завершён · exit 0 · '+r.duration_ms+' мс','ok');toast('Программа выполнена','ok');}
 else{clog('Процесс завершён · exit '+r.exit_code+' · этап: '+r.stage,'err');toast('Программа завершилась с ошибкой','err');}

@@ -23,6 +23,8 @@ pub struct RunResult {
     pub timed_out: bool,
     pub output_truncated: bool,
     pub stage: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_path: Option<String>,
 }
 
 struct Captured {
@@ -164,6 +166,7 @@ fn result(stage: &str, code: Option<i32>, stdout: String, stderr: String, elapse
         timed_out,
         output_truncated: truncated,
         stage: stage.into(),
+        source_path: None,
     }
 }
 
@@ -201,9 +204,12 @@ pub fn run_source(path: String, source: String) -> Result<RunResult, String> {
             })?;
             let mut args: Vec<String> = runtime.prefix.iter().map(|arg| (*arg).into()).collect();
             args.extend(["-X".into(), "utf8".into(), "-u".into(), file_name.clone()]);
-            let python = run_command(runtime.program, &args, &run_dir, RUN_TIMEOUT)?;
-            let (code, stdout, stderr, timed_out, truncated) = python;
-            return Ok(result("run", Some(code), stdout, stderr, started, timed_out, truncated));
+            let (code, stdout, stderr, timed_out, truncated) =
+                run_command(runtime.program, &args, &run_dir, RUN_TIMEOUT)?;
+            let mut report = result("run", Some(code), stdout, stderr, started, timed_out, truncated);
+            let traceback_path = source_file.canonicalize().unwrap_or_else(|_| source_file.clone());
+            report.source_path = traceback_path.into_os_string().into_string().ok();
+            return Ok(report);
         }
 
         if matches!(extension.as_str(), "js" | "mjs") {
@@ -344,6 +350,9 @@ mod tests {
         let error = run_source("broken.py".into(), "raise ValueError('EXCODES_FAILURE')".into()).unwrap();
         assert_ne!(error.exit_code, Some(0));
         assert!(error.stderr.contains("ValueError: EXCODES_FAILURE"));
+        let source_path = error.source_path.expect("expected a Python source path");
+        assert_eq!(Path::new(&source_path).file_name().and_then(|name| name.to_str()), Some("main.py"));
+        assert!(error.stderr.contains("main.py\", line 1"));
     }
 
     #[test]
