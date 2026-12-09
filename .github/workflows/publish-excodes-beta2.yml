@@ -1,0 +1,146 @@
+name: Publish ExCodes Desktop v1.0.0-beta.2
+on:
+  push:
+    branches: [maintenance/publish-excodes-beta2]
+    paths: [.github/workflows/publish-excodes-beta2.yml]
+permissions: {}
+concurrency:
+  group: publish-excodes-beta2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 't1rbo/ExCodes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download the checked installer artifacts
+        uses: actions/download-artifact@v7
+        with:
+          run-id: 48376856037
+          github-token: ${{ github.token }}
+          pattern: excodes-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify and publish the three installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.md <<'NOTES'
+          ## ExCodes Desktop 1.0.0 Beta 2
+          
+          - Open folders from disk, autosave changes per file, and choose a language when creating a source file.
+          - Lightweight and focus modes, plus clickable Python errors and offline hints.
+          - AI Hub with optional OpenAI, Anthropic Claude and Google Gemini connections. The local Ollama agent also supports on-demand web search with source links.
+          
+          ### Downloads
+          
+          - Windows x64: run the `-setup.exe` installer.
+          - Linux x64: make the `.AppImage` executable and open it.
+          - macOS (Apple silicon and Intel): open the Universal `.dmg`.
+          
+          Language runtimes are installed separately. Cloud connections and Ollama web search require your API key. Runtime errors currently link to source lines for Python.
+          
+          ### Кратко по-русски
+          
+          В бете доступны папки проектов и автосохранение, выбор языка при создании файла, лёгкий режим, переход на строку ошибки Python и веб-поиск для Ollama. Для поиска и облачных моделей потребуется ключ соответствующего сервиса.
+          
+          [Release candidate #18](https://github.com/t1rbo/ExCodes/pull/18)
+          NOTES
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          
+          repo = "t1rbo/ExCodes"
+          tag = "v1.0.0-beta.2"
+          commit = "f11e6feaf56dad94265f02bc69d8d122b08266b3"
+          required_runs = [48376856027,48376856037,48376856030]
+          title = "ExCodes Desktop 1.0.0 Beta 2"
+          
+          def gh(*args):
+              return subprocess.check_output(["gh", *args], text=True)
+          
+          def api(endpoint, *args):
+              return json.loads(gh("api", endpoint, *args))
+          
+          for run_id in required_runs:
+              run = api(f"repos/{repo}/actions/runs/{run_id}")
+              if run["head_sha"] != commit or run["conclusion"] != "success":
+                  raise SystemExit(f"Required workflow {run_id} did not pass for {commit}")
+          
+          files = [p for p in Path("release-assets").rglob("*") if p.is_file()]
+          if len(files) != 3 or any(not p.name.startswith("ExCodes_1.0.0-beta.2_") for p in files):
+              raise SystemExit(f"Unexpected files: {files}")
+          by_ext = {p.suffix: p for p in files}
+          if set(by_ext) != {".exe", ".AppImage", ".dmg"}:
+              raise SystemExit("Expected exactly one EXE, AppImage and DMG")
+          if not by_ext[".exe"].name.endswith("x64-setup.exe") or not by_ext[".dmg"].name.endswith("universal.dmg") or not by_ext[".AppImage"].name.endswith("amd64.AppImage"):
+              raise SystemExit("Unexpected installer architecture or package name")
+          
+          for ext, installer in by_ext.items():
+              if installer.stat().st_size < 1_000_000:
+                  raise SystemExit(f"Suspiciously small installer: {installer.name}")
+              with installer.open("rb") as stream:
+                  if ext == ".exe":
+                      head = stream.read(64)
+                      stream.seek(int.from_bytes(head[60:64], "little"))
+                      valid = head.startswith(b"MZ") and stream.read(4) == b"PE\x00\x00"
+                  elif ext == ".AppImage":
+                      head = stream.read(12)
+                      valid = head.startswith(b"\x7fELF") and head[8:11] in (b"AI\x01", b"AI\x02")
+                  else:
+                      stream.seek(-512, os.SEEK_END)
+                      valid = stream.read(4) == b"koly"
+                  if not valid:
+                      raise SystemExit(f"File has the wrong format: {installer.name}")
+          
+          expected = {}
+          for installer in files:
+              with installer.open("rb") as stream:
+                  expected[installer.name] = ("sha256:" + hashlib.file_digest(stream, "sha256").hexdigest(),
+                                              installer.stat().st_size)
+          
+          def release_assets(release_id):
+              assets = api(f"repos/{repo}/releases/{release_id}/assets?per_page=100")
+              return {a["name"]: (a.get("digest"), a["size"]) for a in assets if a["state"] == "uploaded"}
+          
+          tag_state = subprocess.run(
+              ["gh", "api", f"repos/{repo}/git/ref/tags/{tag}"], capture_output=True, text=True
+          )
+          if tag_state.returncode == 0:
+              if json.loads(tag_state.stdout)["object"]["sha"] != commit:
+                  raise SystemExit("The release tag already points at another commit")
+          elif "HTTP 404" not in tag_state.stderr:
+              raise SystemExit("Could not verify the release tag: " + tag_state.stderr)
+          
+          release = next((r for r in api(f"repos/{repo}/releases?per_page=100") if r["tag_name"] == tag), None)
+          if release is None:
+              gh("release", "create", tag, "--repo", repo, "--target", commit, "--draft",
+                 "--prerelease", "--latest=false", "--title", title, "--notes-file", "release-notes.md")
+              release = next(r for r in api(f"repos/{repo}/releases?per_page=100") if r["tag_name"] == tag)
+          if release["draft"]:
+              if release["target_commitish"] != commit:
+                  raise SystemExit("Draft release points to another commit")
+              existing = release_assets(release["id"])
+              if any(data != expected.get(name) for name, data in existing.items()):
+                  raise SystemExit("Draft contains unexpected or different assets")
+              missing = [str(p) for p in files if p.name not in existing]
+              if missing:
+                  gh("release", "upload", tag, *missing, "--repo", repo)
+              if release_assets(release["id"]) != expected:
+                  raise SystemExit("Asset digests or sizes do not match the tested installers")
+              gh("release", "edit", tag, "--repo", repo, "--draft=false", "--prerelease", "--latest=false")
+          
+          published = api(f"repos/{repo}/releases/tags/{tag}")
+          published_tag = api(f"repos/{repo}/git/ref/tags/{tag}")
+          if published["draft"] or not published["prerelease"] or published_tag["object"]["sha"] != commit:
+              raise SystemExit("Published verification found a wrong release state or tag commit")
+          if release_assets(published["id"]) != expected:
+              raise SystemExit("Published verification found a wrong asset list")
+          print(published["html_url"], *sorted(expected), sep="\n")
+          PY
