@@ -440,6 +440,8 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 .mbox input[type=text],.mbox select{width:100%;height:38px;border-radius:11px;border:1px solid var(--bd);background:var(--sf);padding:0 12px;font-size:12.5px;outline:none;margin-bottom:5px}
 .mbox input:focus,.mbox select:focus{border-color:var(--pr)}
 .merr{color:var(--er);font-size:11px;min-height:14px;margin-bottom:5px}
+.new-file-form label{display:block;margin:10px 0 4px;font-weight:700}
+.new-file-form output{display:block;overflow-wrap:anywhere}
 .mf{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .mb{height:34px;padding:0 15px;border-radius:10px;border:1px solid var(--bd);background:var(--sf);font-size:12.5px;font-weight:700}
 .mb.ok{background:var(--pr);border-color:var(--pr);color:#fff}
@@ -927,9 +929,11 @@ kw:['true','false','null'],cm:'//'},
 logo:'<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="7" fill="#8b5cf6"/><text x="24" y="32" text-anchor="middle" font-family="Inter,Arial" font-weight="800" font-size="14" fill="#fff">MD</text></svg>',
 kw:[],cm:'//'}
 ];
-function langOf(p){if(!p)return LANGS[LANGS.length-1];var low=String(p).toLowerCase();
-for(var i=0;i<LANGS.length;i++){var e=LANGS[i].ext;if(e&&low.slice(-e.length)===e)return LANGS[i];}
-return LANGS[LANGS.length-1];}
+function languageByExtension(path){
+  var lower=String(path||'').toLowerCase();
+  return LANGS.find(function(language){return language.ext&&lower.endsWith(language.ext.toLowerCase());});
+}
+function langOf(p){return languageByExtension(p)||LANGS[LANGS.length-1];}
 function highlight(src,lang){var L=lang||LANGS[0];
 if(L.id==='markdown')return esc(src).replace(/^(#{1,6} .*)$/gm,'<span class="tk">$1</span>').replace(/(`[^`]+`)/g,'<span class="ts">$1</span>');
 if(!L.kw||!L.kw.length)return esc(src);
@@ -1680,8 +1684,89 @@ if(dir&&(dir===src||dir.indexOf(src+'/')===0)){toast('Нельзя внутрь 
 if(FS.get(target)){toast('Цель существует','err');snd('err');return;}
 try{await nativeMutate('workspace_rename_entry',{from:src,to:target});}catch(err){toast('Ошибка перемещения на диске: '+String(err),'err');return;}FS.snap();var r=FS.rename(src,target);if(r!==OK){FS.undo();toast('Ошибка перемещения','err');snd('err');return;}
 remap(src,target);clog('move '+src+' → '+target,'ok');snd('ok');after();}
-function newFile(dir){var f=LANGS.find(function(x){return x.id===S.lang;})||LANGS.at(0);ask('Новый файл'+(dir?' в '+dir:''),(dir?dir+'/new':'src/new')+f.ext,function(v){if(!v)return'Введите путь';if(FS.get(v))return'Уже существует';return null;},async function(v){
-try{await nativeMutate('workspace_create_entry',{path:v,kind:'file'});}catch(err){toast('Не удалось создать файл на диске: '+String(err),'err');return;}FS.snap();var r=FS.write(v,'',true);if(r===OK){openFile(v);clog('create_file '+v,'ok');snd('ok');after();logAct('edit','Создан файл '+v,'info');}else{FS.undo();toast('Ошибка','err');}});}
+function newFile(dir){
+  modal('<h3>Новый файл</h3><form id="newFileForm" class="new-file-form">'+
+    '<label for="newFileName">Имя файла</label><input type="text" id="newFileName" placeholder="Например, main" spellcheck="false" required>'+
+    '<label for="newFileLanguage">Язык или тип файла</label><select id="newFileLanguage" required>'+
+    '<option value="">Выбрать язык</option>'+
+    LANGS.map(function(language){return '<option value="'+language.id+'">'+esc(language.n)+' ('+esc(language.ext)+')</option>';}).join('')+
+    '<option value="custom">Имя без изменений</option></select>'+
+    '<output class="cs" id="newFilePath" for="newFileName newFileLanguage"></output>'+
+    '<div class="merr" id="newFileError" role="alert"></div>'+
+    '<div class="mf"><button class="mb" type="button" id="newFileCancel">Отмена</button>'+
+    '<button class="mb ok" type="submit" id="newFileCreate">Создать</button></div></form>',function(){
+    var form=$('#newFileForm'),name=$('#newFileName'),selector=$('#newFileLanguage'),preview=$('#newFilePath');
+    var error=$('#newFileError'),create=$('#newFileCreate'),cancel=$('#newFileCancel');
+    var close=mC;
+    mC=function(){if(!create.disabled)close();};
+    cancel.onclick=mC;
+    name.focus();
+
+    function finalPath(){
+      var path=name.value.trim().replace(/\\/g,'/');
+      var parts=path.split('/');
+      if(!path||parts.some(function(part){
+        return !part||part==='.'||part==='..'||/[<>:"|?*\x00-\x1f]/.test(part)||/[. ]$/.test(part);
+      }))return null;
+      var language=LANGS.find(function(item){return item.id===selector.value;});
+      var filename=parts[parts.length-1];
+      var typed=languageByExtension(filename);
+      if(language&&typed!==language){
+        if(typed&&filename.length>typed.ext.length)filename=filename.slice(0,-typed.ext.length);
+        parts[parts.length-1]=filename+language.ext;
+      }
+      if(dir)parts.unshift(dir);
+      return parts.join('/');
+    }
+    function updatePreview(){
+      var path=finalPath();
+      preview.textContent=path&&selector.value?'Будет создан: '+path:'';
+      error.textContent='';
+    }
+    name.oninput=function(){
+      var filename=name.value.trim().split(/[\\/]/).pop();
+      var detected=languageByExtension(filename);
+      if(detected&&filename.length>detected.ext.length)selector.value=detected.id;
+      updatePreview();
+    };
+    selector.onchange=updatePreview;
+    form.addEventListener('keydown',function(event){if(event.key!=='Escape')event.stopPropagation();});
+    form.onsubmit=async function(event){
+      event.preventDefault();
+      if(create.disabled)return;
+      var path=finalPath();
+      if(!path){error.textContent='Проверь имя файла и путь к папке.';name.focus();return;}
+      if(FS.get(path)){error.textContent='Файл или папка с таким именем уже существует.';name.focus();return;}
+      create.disabled=true;
+      cancel.disabled=true;
+      name.disabled=true;
+      selector.disabled=true;
+      try{
+        await nativeMutate('workspace_create_entry',{path:path,kind:'file'});
+        FS.snap();
+        if(FS.write(path,'',true)!==OK){
+          FS.undo();
+          throw new Error('Проверь путь к папке.');
+        }
+        close();
+        openFile(path);
+        clog('create_file '+path,'ok');
+        snd('ok');
+        after();
+        logAct('edit','Создан файл '+path,'info');
+        codeEl.focus();
+      }catch(err){
+        error.textContent='Не удалось создать файл. '+(err.message||String(err));
+      }finally{
+        create.disabled=false;
+        cancel.disabled=false;
+        name.disabled=false;
+        selector.disabled=false;
+        if(form.isConnected)name.focus();
+      }
+    };
+  });
+}
 function newDir(){ask('Новая папка','docs',function(v){if(!v)return'Введите путь';if(FS.get(v))return'Уже существует';return null;},async function(v){
 try{await nativeMutate('workspace_create_entry',{path:v,kind:'dir'});}catch(err){toast('Не удалось создать папку на диске: '+String(err),'err');return;}FS.snap();var r=FS.mkdir(v,true);if(r===OK){S.open[v]=true;clog('create_folder '+v,'ok');snd('ok');after();}else{FS.undo();toast('Ошибка','err');}});}
 function renameNode(p){ask('Переименовать: '+p,p.split('/').pop(),function(v){if(!v)return'Введите имя';
