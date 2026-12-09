@@ -92,5 +92,16 @@ jobs:
           expected = {*keep, mac_name}
           if set(actual) != expected:
               raise SystemExit(f"Unexpected final asset list: {sorted(actual)}")
+          obsolete_formats = {
+              "- Linux Debian package (.deb)",
+              "- Linux RPM package (.rpm)",
+          }
+          original_notes = json.loads(api(endpoint)).get("body") or ""
+          notes = "".join(line for line in original_notes.splitlines(keepends=True)
+                          if line.strip() not in obsolete_formats)
+          if notes != original_notes:
+              updated = json.loads(api("--method", "PATCH", endpoint, "-f", f"body={notes}"))
+              if updated.get("body") != notes:
+                  raise SystemExit("Updated release notes did not match expected content")
           print("Verified final release assets:", *sorted(actual), sep="\n", flush=True)
           PY
