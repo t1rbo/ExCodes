@@ -625,6 +625,14 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
   #gate{padding:25px 14px 38px}
   .card{padding:14px}
 }
+[data-lite=on] #fx{display:none}
+#liteAgentBtn{display:none}
+[data-lite=on] #liteAgentBtn{display:inline-flex}
+[data-lite=on] #agentClose{display:grid!important}
+#vIde[data-lite-agent=closed] > #agent{display:none}
+@media(min-width:1041px){
+  #vIde[data-lite-agent=closed]:not([data-focus=on]){grid-template-columns:var(--side) minmax(0,1fr)}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
 </style>
@@ -699,6 +707,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <section id="center">
 <div class="editor-toolbar">
 <div id="tabs"></div>
+<button class="tb" id="liteAgentBtn" type="button" aria-controls="agent" aria-expanded="false">Агент</button>
 <button class="tb" id="editorFocusBtn" type="button" aria-pressed="false" aria-controls="side agent" aria-keyshortcuts="Control+Shift+F Meta+Shift+F" title="Режим фокуса (Ctrl/⌘+Shift+F)">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><circle cx="12" cy="12" r="2"/></svg>
 <span>Фокус</span>
@@ -785,7 +794,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <div class="dk"><div class="dl2"><label for="dTo">Таймаут</label><span class="dv" id="dToV">3000</span></div><input type="number" id="dTo" min="500" max="15000" step="500" value="3000"></div></div></fieldset>
   <fieldset><legend>Производительность</legend>
     <label class="sw"><input type="checkbox" id="dLite"><span class="tr"></span>Лёгкий режим</label>
-    <p class="cs">Отключает эффекты, звук, автозапуск при сохранении и фоновые подключения к Ollama.</p>
+    <p class="cs">Сворачивает панель агента. Отключает эффекты, звук, автозапуск и фоновые подключения к Ollama.</p>
   </fieldset>
   <fieldset><legend>Поведение</legend><div class="settings-toggles"><label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dWrap"><span class="tr"></span>перенос</label>
 <label class="sw" style="flex:0 0 auto"><input type="checkbox" id="dHl" checked><span class="tr"></span>подсветка</label>
@@ -1471,7 +1480,18 @@ b.appendChild(el);while(b.children.length>300)b.removeChild(b.firstChild);b.scro
 $('#cCon').textContent=S.con.length;updateCtx();}
 /* ============ cfg ============ */
 function applyCfg(){var c=S.cfg,r=document.documentElement;
-r.dataset.theme=c.theme;r.dataset.density=c.dens;r.dataset.motion=c.motion&&!c.lite?'on':'off';r.dataset.lite=c.lite?'on':'off';
+r.dataset.theme=c.theme;r.dataset.density=c.dens;r.dataset.motion=c.motion&&!c.lite?'on':'off';
+var wasLite=r.dataset.lite==='on';
+r.dataset.lite=c.lite?'on':'off';
+if(c.lite!==wasLite){
+  if(c.lite)setLiteAgent(false);
+  else{
+    var editor=$('#vIde');
+    if(innerWidth<=1040&&editor.dataset.liteAgent==='closed')$('#agent').hidden=true;
+    delete editor.dataset.liteAgent;
+    renderChat();
+  }
+}
 r.style.setProperty('--h',c.hue);r.style.setProperty('--glow',(c.lite?0:c.glow/100).toFixed(2));
 r.style.setProperty('--fs',c.fs+'px');r.style.setProperty('--lh',Math.round(c.fs*1.62)+'px');
 $('#edbox').classList.toggle('wrap',c.wrap);
@@ -2007,16 +2027,18 @@ if(m&&FS.get(m[0]))return mk('Удаляю '+m[0]+'. Откат доступен
 return mk('Не нашёл такой путь. Есть: '+files.slice(0,6).join(', '),[]);}
 return mk('Предлагаю модуль помощников. Уточняй: «исправь», «тесты», «readme», «объясни», «запусти».',[
 {type:'create_folder',path:'src'},{type:'create_file',path:'src/helpers.js',content:'// Вспомогательные функции\\nexport const sum = (arr) => arr.reduce((a, b) => a + b, 0);\\nexport const avg = (arr) => (arr.length ? sum(arr) / arr.length : 0);\\n'}]);}
-function renderChat(){var box=$('#chat');box.innerHTML='';
+function renderChat(){
+var pend=S.chat.filter(function(m){return m.prop&&m.prop.status==='pending';}).length;
+var rb=$('#railAgentBadge');if(rb){rb.hidden=!pend;rb.textContent=pend;}
+if(S.cfg.lite&&$('#vIde').dataset.liteAgent!=='open')return;
+var box=$('#chat');box.innerHTML='';
 S.chat.forEach(function(m){var el=document.createElement('div');el.className='msg '+(m.role==='user'?'u':'a');
 var h='<div class="who">'+(m.role==='user'?'ТЫ':'АГЕНТ EXCODES')+'</div>';
 if(m.streaming&&!m.text)h+='<div class="bub"><span class="typ"><i></i><i></i><i></i></span></div>';
 else h+='<div class="bub">'+esc(m.text||'')+(m.streaming?'<span class="typ"><i></i><i></i><i></i></span>':'')+'</div>';
 if(m.prop)h+=propHTML(m.prop);
 el.innerHTML=h;box.appendChild(el);if(m.prop)bindProp(el,m.prop);});
-box.scrollTop=box.scrollHeight;
-var pend=S.chat.filter(function(m){return m.prop&&m.prop.status==='pending';}).length;
-var rb=$('#railAgentBadge');if(rb){rb.hidden=!pend;rb.textContent=pend;}}
+box.scrollTop=box.scrollHeight;}
 function propHTML(p){var st={pending:'ждёт решения',applied:'применено',rejected:'отклонено',reverted:'откачено'}[p.status];
 var h='<div class="prop"><div class="pph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>'+p.actions.length+' действий<span class="stt '+p.status+'">'+st+'</span></div>';
 p.actions.forEach(function(a,i){h+='<div class="pa"><button class="pah"><span class="ty '+a.type+'">'+a.type+'</span><span class="pp">'+esc(a.path)+'</span></button><div class="pv2">'+(p.previews[i]||'')+'</div></div>';});
@@ -2441,10 +2463,28 @@ var RAIL=[
 {id:'vault',t:'Vault',i:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'},
 {id:'pub',t:'Публикация',i:'<path d="M12 19V5m0 0-6 6m6-6 6 6"/><path d="M4 21h16"/>'}
 ];
+function setLiteAgent(open){
+  var editor=$('#vIde'),button=$('#liteAgentBtn');
+  if(open&&editor.dataset.focus==='on')setEditorFocus(false);
+  editor.dataset.liteAgent=open?'open':'closed';
+  button.setAttribute('aria-expanded',String(open));
+  button.classList.toggle('on',open);
+  if(open){
+    $('#agent').hidden=false;
+    if(innerWidth<=1040)$('#side').hidden=true;
+    renderChat();
+    $('#prompt').focus();
+  }else{
+    $('#chat').replaceChildren();
+    if($('#agent').contains(document.activeElement))button.focus();
+  }
+  syncScroll();
+}
 function setEditorFocus(enabled){
   var editor=$('#vIde');
   var button=$('#editorFocusBtn');
   editor.dataset.focus=enabled?'on':'off';
+  if(enabled&&S.cfg.lite&&editor.dataset.liteAgent==='open')setLiteAgent(false);
   button.setAttribute('aria-pressed',String(enabled));
   button.classList.toggle('on',enabled);
   $('#editorEmptyTitle').textContent=enabled?'Открой файл через быстрый поиск (Ctrl/⌘+P)':'Открой файл слева';
@@ -2464,6 +2504,7 @@ return '<button class="rl'+(S.view===r.id?' on':'')+'" data-r="'+r.id+'" title="
 '<button class="rl" id="railHelp" title="Горячие клавиши"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 .3c0 1.7-2.5 2.2-2.5 3.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></button>';
 $$('#rail [data-r]').forEach(function(b){b.onclick=function(){go(b.dataset.r);};});
 $('#railAgent').onclick=function(){if(S.view!=='ide')go('ide');
+if(S.cfg.lite){setLiteAgent($('#vIde').dataset.liteAgent!=='open');return;}
 if($('#vIde').dataset.focus==='on')setEditorFocus(false);
 if(innerWidth<=1040){$('#agent').hidden=!$('#agent').hidden;$('#side').hidden=true;}else $('#prompt').focus();snd('click');};
 $('#railHelp').onclick=helpModal;
@@ -2474,7 +2515,7 @@ if(v==='ide'&&innerWidth<=1040)$('#side').hidden=false;}
 function switchView(){
 ['home','ide','qa','vault','pub','find'].forEach(function(v){
 var el=$('#v'+v.charAt(0).toUpperCase()+v.slice(1));if(el)el.hidden=S.view!==v;});
-if(S.view==='ide'&&innerWidth<=1040){$('#side').hidden=true;$('#agent').hidden=true;}}
+if(S.view==='ide'&&innerWidth<=1040){$('#side').hidden=true;if(!S.cfg.lite||$('#vIde').dataset.liteAgent!=='open')$('#agent').hidden=true;}}
 function helpModal(){modal('<h3>Горячие клавиши</h3><div class="cs" style="line-height:2.1">'+
 '<b class="mono">Ctrl+S</b> — сохранить снапшот<br><b class="mono">Ctrl+Enter</b> — запуск в Sandbox<br>'+
 '<b class="mono">Ctrl+T</b> — прогнать тесты<br><b class="mono">Ctrl+P</b> — быстрый поиск файла<br>'+
@@ -2643,7 +2684,8 @@ $('#ndBtn').onclick=newDir;
 $('#bulkBtn').onclick=function(){S.bulk=!S.bulk;if(!S.bulk)S.sel={};renderTree();snd('tick');};
 $('#findBtn').onclick=function(){go('find');};
 $('#sideClose').onclick=function(){$('#side').hidden=true;};
-$('#agentClose').onclick=function(){$('#agent').hidden=true;};
+$('#liteAgentBtn').onclick=function(){setLiteAgent($('#vIde').dataset.liteAgent!=='open');};
+$('#agentClose').onclick=function(){if(S.cfg.lite)setLiteAgent(false);else $('#agent').hidden=true;};
 $('#fq').oninput=function(e){S.fq=e.target.value;renderTree();};
 $('#fsort').onchange=function(e){S.cfg.fsort=e.target.value;renderTree();saveSoon();snd('tick');};
 $('#bAll').onclick=function(){FS.files().forEach(function(p){S.sel[p]=1;});renderTree();};
