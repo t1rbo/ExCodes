@@ -1,12 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use excodes_desktop_core::{process, runtime, workspace::Workspace};
 use serde::Serialize;
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 use tauri::Manager;
 
-mod process;
-mod runtime;
 mod ai_diagnostics;
 mod workspace;
 
@@ -185,7 +184,7 @@ fn sync_window_theme(window: tauri::WebviewWindow, dark: bool) -> Result<(), Str
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(workspace::WorkspaceState::default())
+        .manage(Workspace::default())
         .setup(|_app| {
             let status = unsafe { excodes_core_initialize() };
             if status != 0 {

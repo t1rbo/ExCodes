@@ -10,6 +10,7 @@ tauri-build = { version = "2", features = [] }
 cc = "1"
 
 [dependencies]
+excodes-desktop-core = { path = "../excodes-core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
