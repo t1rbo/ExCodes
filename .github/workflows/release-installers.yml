@@ -41,9 +41,9 @@ jobs:
             target: universal-apple-darwin
             bundles: dmg
             artifact: excodes-macos-universal
-          - name: Linux x64 (AppImage, DEB, RPM)
+          - name: Linux x64 (AppImage)
             os: ubuntu-22.04
-            bundles: appimage,deb,rpm
+            bundles: appimage
             artifact: excodes-linux-x64
 
     runs-on: ${{ matrix.os }}
@@ -61,7 +61,7 @@ jobs:
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o DPkg::Lock::Timeout=120 install -y \
             build-essential curl file wget patchelf libssl-dev \
             libayatana-appindicator3-dev librsvg2-dev \
-            libwebkit2gtk-4.1-dev libxdo-dev libfuse2 rpm
+            libwebkit2gtk-4.1-dev libxdo-dev libfuse2
 
       - name: Install NSIS
         if: runner.os == 'Windows'
@@ -122,7 +122,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force release-output | Out-Null
           Get-ChildItem -Path apps/desktop/src-tauri/target -Recurse -File |
-            Where-Object { $_.Extension -in '.exe', '.msi' -and $_.FullName -match '\\bundle\\' } |
+            Where-Object { $_.Name -like 'ExCodes*-setup.exe' -and $_.FullName -match '\\bundle\\nsis\\' } |
             Copy-Item -Destination release-output
           if (@(Get-ChildItem release-output -File -Filter 'ExCodes*-setup.exe').Count -ne 1) { throw 'Expected one ExCodes NSIS installer.' }
 
@@ -130,21 +130,17 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           mkdir -p release-output
-          find apps/desktop/src-tauri/target -type f -path '*/bundle/*' -name '*.dmg' -exec cp {} release-output/ \;
+          find apps/desktop/src-tauri/target -type f -path '*/bundle/dmg/*' -name 'ExCodes*.dmg' -exec cp {} release-output/ \;
           test "$(find release-output -maxdepth 1 -type f -name 'ExCodes*.dmg' | wc -l | tr -d ' ')" -eq 1
 
       - name: Collect only distributable installer files (Linux)
         if: runner.os == 'Linux'
         run: |
           mkdir -p release-output
-          BUNDLE_DIR="apps/desktop/src-tauri/target/release/bundle"
-          find "$BUNDLE_DIR/deb" -maxdepth 1 -type f -name 'ExCodes*.deb' -exec cp {} release-output/ \;
-          find "$BUNDLE_DIR/rpm" -maxdepth 1 -type f -name 'ExCodes*.rpm' -exec cp {} release-output/ \;
-          find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name 'ExCodes*.AppImage' -exec cp {} release-output/ \;
-          for extension in deb rpm AppImage; do
-            count=$(find release-output -maxdepth 1 -type f -name "ExCodes*.$extension" | wc -l | tr -d ' ')
-            test "$count" -eq 1 || { echo "::error::Expected one ExCodes $extension package, found $count"; exit 1; }
-          done
+          BUNDLE_DIR="apps/desktop/src-tauri/target/release/bundle/appimage"
+          find "$BUNDLE_DIR" -maxdepth 1 -type f -name 'ExCodes*.AppImage' -exec cp {} release-output/ \;
+          count=$(find release-output -maxdepth 1 -type f -name 'ExCodes*.AppImage' | wc -l | tr -d ' ')
+          test "$count" -eq 1 || { echo "::error::Expected one ExCodes AppImage, found $count"; exit 1; }
 
       - name: Upload installer files
         uses: actions/upload-artifact@v7
@@ -174,8 +170,7 @@ jobs:
           files: |
             release-assets/ExCodes*-setup.exe
             release-assets/ExCodes*.dmg
-            release-assets/ExCodes*.deb
-            release-assets/ExCodes*.rpm
             release-assets/ExCodes*.AppImage
           fail_on_unmatched_files: true
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
