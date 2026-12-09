@@ -51,10 +51,12 @@ jobs:
           NOTES
           python3 - <<'PY'
           import hashlib
+          import http.client
           import json
           import os
           from pathlib import Path
           import subprocess
+          from urllib.parse import urlencode
           
           repo = "t1rbo/ExCodes"
           tag = "v1.0.0-beta.2"
@@ -118,23 +120,44 @@ jobs:
           elif "HTTP 404" not in tag_state.stderr:
               raise SystemExit("Could not verify the release tag: " + tag_state.stderr)
           
-          release = next((r for r in api(f"repos/{repo}/releases?per_page=100") if r["tag_name"] == tag), None)
-          if release is None:
-              gh("release", "create", tag, "--repo", repo, "--target", commit, "--draft",
-                 "--prerelease", "--latest=false", "--title", title, "--notes-file", "release-notes.md")
-              release = next(r for r in api(f"repos/{repo}/releases?per_page=100") if r["tag_name"] == tag)
+          release_id = 475681211
+          release_endpoint = f"repos/{repo}/releases/{release_id}"
+          release = api(release_endpoint)
+          if release["tag_name"] != tag or release["target_commitish"] != commit:
+              raise SystemExit("The draft release does not match the verified candidate")
+          
+          def upload(installer):
+              connection = http.client.HTTPSConnection("uploads.github.com", timeout=120)
+              headers = {
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "User-Agent": "ExCodes-release-workflow",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/octet-stream",
+                  "Content-Length": str(installer.stat().st_size),
+              }
+              query = urlencode({"name": installer.name})
+              try:
+                  with installer.open("rb") as stream:
+                      connection.request("POST", f"/repos/{repo}/releases/{release_id}/assets?{query}",
+                                         body=stream, headers=headers)
+                      response = connection.getresponse()
+                      if response.status != 201:
+                          raise SystemExit(f"Upload failed for {installer.name}: HTTP {response.status}")
+                      response.read()
+              finally:
+                  connection.close()
+          
           if release["draft"]:
-              if release["target_commitish"] != commit:
-                  raise SystemExit("Draft release points to another commit")
-              existing = release_assets(release["id"])
+              existing = release_assets(release_id)
               if any(data != expected.get(name) for name, data in existing.items()):
                   raise SystemExit("Draft contains unexpected or different assets")
-              missing = [str(p) for p in files if p.name not in existing]
-              if missing:
-                  gh("release", "upload", tag, *missing, "--repo", repo)
-              if release_assets(release["id"]) != expected:
+              for installer in files:
+                  if installer.name not in existing:
+                      upload(installer)
+              if release_assets(release_id) != expected:
                   raise SystemExit("Asset digests or sizes do not match the tested installers")
-              gh("release", "edit", tag, "--repo", repo, "--draft=false", "--prerelease", "--latest=false")
+              api(release_endpoint, "--method", "PATCH", "-F", "draft=false",
+                  "-F", "prerelease=true", "-f", "make_latest=false")
           
           published = api(f"repos/{repo}/releases/tags/{tag}")
           published_tag = api(f"repos/{repo}/git/ref/tags/{tag}")
