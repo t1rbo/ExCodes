@@ -203,6 +203,7 @@ fn main() {
             hardware_probe,
             ai_diagnostics,
             cloud_ai::cloud_ai_ask,
+            cloud_ai::ollama_web_search,
             language_catalog,
             run_native,
             runtime_catalog,

@@ -91,13 +91,7 @@ pub async fn cloud_ai_ask(
         return Err("Введи запрос длиной до 6000 символов.".into());
     }
 
-    let client = Client::builder()
-        .https_only(true)
-        .redirect(Policy::none())
-        .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(90))
-        .build()
-        .map_err(|_| "Не удалось запустить сетевой клиент.".to_string())?;
+    let client = https_client(Duration::from_secs(90))?;
 
     let request = match provider {
         Provider::OpenAi => {
@@ -156,4 +150,75 @@ pub async fn cloud_ai_ask(
         return Err("Провайдер вернул ответ без текста. Попробуй другой запрос или модель.".into());
     }
     Ok(answer)
+}
+
+fn https_client(timeout: Duration) -> Result<Client, String> {
+    Client::builder()
+        .https_only(true)
+        .redirect(Policy::none())
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(timeout)
+        .build()
+        .map_err(|_| "Не удалось запустить сетевой клиент.".to_string())
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct WebResult {
+    title: String,
+    url: String,
+    content: String,
+}
+
+#[derive(Deserialize)]
+struct WebResults {
+    results: Vec<WebResult>,
+}
+
+#[tauri::command]
+pub async fn ollama_web_search(api_key: String, query: String) -> Result<Vec<WebResult>, String> {
+    let key = api_key.trim();
+    let query = query.trim();
+    if key.is_empty() || key.len() > 2048 {
+        return Err("Введи API-ключ веб-поиска Ollama.".into());
+    }
+    if query.is_empty() || query.chars().count() > 700 {
+        return Err("Введи поисковый запрос длиной до 700 символов.".into());
+    }
+    let response = https_client(Duration::from_secs(25))?
+        .post("https://ollama.com/api/web_search")
+        .bearer_auth(key)
+        .json(&json!({ "query": query, "max_results": 5 }))
+        .send()
+        .await
+        .map_err(|error| {
+            if error.is_timeout() {
+                "Поиск не ответил вовремя.".to_string()
+            } else {
+                "Не удалось связаться с веб-поиском Ollama.".to_string()
+            }
+        })?;
+    if !response.status().is_success() {
+        return Err(match response.status() {
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN =>
+                "Ollama отклонила ключ поиска. Обнови его кнопкой «Ключ поиска».".into(),
+            StatusCode::TOO_MANY_REQUESTS =>
+                "Лимит веб-поиска исчерпан. Попробуй позже.".into(),
+            code => format!("Веб-поиск Ollama вернул HTTP {}.", code.as_u16()),
+        });
+    }
+    let data: WebResults = response.json().await
+        .map_err(|_| "Не удалось прочитать результаты поиска.".to_string())?;
+    Ok(data.results.into_iter().filter_map(|result| {
+        let url = reqwest::Url::parse(&result.url).ok()?;
+        if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none()
+            || !url.username().is_empty() || url.password().is_some() || result.url.len() > 2048
+        {
+            return None;
+        }
+        Some(WebResult {
+            title: result.title.chars().take(180).collect(),
+            url: url.to_string(),
+            content: result.content.chars().take(1000).collect(),
+        })
+    }).take(5).collect())
 }
