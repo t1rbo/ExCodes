@@ -7,6 +7,7 @@ use std::os::raw::{c_char, c_int};
 use tauri::Manager;
 
 mod ai_diagnostics;
+mod cloud_ai;
 mod workspace;
 
 #[repr(C)]
@@ -201,6 +202,7 @@ fn main() {
             sync_window_theme,
             hardware_probe,
             ai_diagnostics,
+            cloud_ai::cloud_ai_ask,
             language_catalog,
             run_native,
             runtime_catalog,
