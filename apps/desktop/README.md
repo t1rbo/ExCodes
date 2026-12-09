@@ -7,7 +7,13 @@
 - ExCodes Core: C++20 lifecycle/API plus C11 system and language modules.
 - A narrow Rust FFI boundary connects desktop diagnostics and the language registry to the existing C++ and C components.
 
-The installer workflow packages ExCodes for Windows, Linux and macOS.
+The desktop beta ships as a Windows x64 installer (`.exe`), a Linux x64 AppImage, and a macOS Universal disk image (`.dmg`). The [Releases page](https://github.com/t1rbo/ExCodes/releases) lists the published downloads.
+
+## First run
+
+Open the editor with a local Vault phrase or a GitHub token. Use the Explorer's **Open Folder** button to work with a folder on disk, or create a file in the built-in workspace. Choose the file's language when creating it, and use **Settings → Lightweight mode** to reduce editor effects on older PCs.
+
+Ollama is optional. Select an installed model for local chat. The agent's **Web Search** button uses an Ollama API key and sends the typed question to Ollama's search API. Search results are passed to the selected Ollama model. AI Hub also has a separate cloud panel for OpenAI, Anthropic Claude, and Google Gemini. Cloud queries require the corresponding provider's key.
 
 ## Prerequisites
 Install:
@@ -55,7 +61,7 @@ Native execution currently supports:
 
 JavaScript still runs in the existing Web Worker; HTML uses the built-in preview. Other languages currently receive static analysis only.
 
-## Process limits in this alpha
+## Process limits in this beta
 - Source file limit: 1 MiB.
 - Compile timeout: 30 seconds.
 - Program timeout: 12 seconds.
@@ -68,6 +74,6 @@ These are guardrails, **not a security sandbox**. Child programs run with the cu
 ## Current limitations
 - In the desktop editor, open a project folder to work with files on disk.
 - Python and compiler runtimes must be installed separately by the user.
-- GPU/VRAM discovery, local AI runtime management and model inference are not implemented.
+- Hardware detection depends on the OS and available drivers. The local agent uses a separately installed Ollama service.
 - The frontend is a snapshot of the browser ExCodes UI. Keep the root browser edition and original ExCodes logo unchanged; synchronize the desktop snapshot deliberately.
-- Alpha builds are experimental. Back up important projects before testing.
+- Beta builds are experimental. Back up important projects before testing.
