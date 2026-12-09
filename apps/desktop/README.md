@@ -1,12 +1,13 @@
-# ExCodes Desktop — Windows Alpha 0.1
+# ExCodes Desktop
 
 ## Stack
-- Tauri 2 + Rust: Windows desktop shell and native process supervision.
+- Tauri 2 provides the desktop shell and native folder picker.
+- The Rust library in `excodes-core` handles workspace files, interpreter discovery and process execution.
 - Existing ExCodes HTML/CSS/JavaScript interface.
 - ExCodes Core: C++20 lifecycle/API plus C11 system and language modules.
-- A narrow Rust FFI boundary connects the desktop shell to the native Core.
+- A narrow Rust FFI boundary connects desktop diagnostics and the language registry to the existing C++ and C components.
 
-The first public alpha target is Windows x64. Linux and macOS installer builds are intentionally paused until the Windows version has been tested.
+The installer workflow packages ExCodes for Windows, Linux and macOS.
 
 ## Prerequisites
 Install:
@@ -23,6 +24,14 @@ From this directory:
 ```powershell
 npm install
 npm run dev
+```
+
+## Test the Rust core
+
+With Rust and Python 3 installed, run from this directory.
+
+```sh
+cargo test --manifest-path excodes-core/Cargo.toml
 ```
 
 ## Build the Windows installer
@@ -57,7 +66,7 @@ JavaScript still runs in the existing Web Worker; HTML uses the built-in preview
 These are guardrails, **not a security sandbox**. Child programs run with the current Windows user's permissions and may access files, devices and network resources allowed to that account. Do not run untrusted code. OS-level memory limits, restricted filesystem/network access, interactive terminal input, cancellation UI and project-folder execution are future work.
 
 ## Current limitations
-- The existing editor's workspace is still browser-style local state; native project-folder open/save is not yet connected.
+- In the desktop editor, open a project folder to work with files on disk.
 - Python and compiler runtimes must be installed separately by the user.
 - GPU/VRAM discovery, local AI runtime management and model inference are not implemented.
 - The frontend is a snapshot of the browser ExCodes UI. Keep the root browser edition and original ExCodes logo unchanged; synchronize the desktop snapshot deliberately.

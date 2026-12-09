@@ -95,7 +95,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Test desktop application
+      - name: Test the standalone Rust core
+        run: cargo test --manifest-path apps/desktop/excodes-core/Cargo.toml
+
+      - name: Test the desktop application
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 
       - name: Build Windows installer
