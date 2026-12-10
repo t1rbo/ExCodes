@@ -329,6 +329,8 @@ textarea.inp{height:auto;min-height:84px;padding:11px 13px;resize:vertical;font-
 .panel{background:var(--sf);border:1px solid var(--bd);border-radius:18px;padding:var(--pad);margin-bottom:13px;animation:up .4s both}
 .panel h3{font-size:15px;font-weight:800;margin-bottom:4px;display:flex;align-items:center;gap:8px}
 .panel .cs2{font-size:11.5px;color:var(--mu);line-height:1.55;margin-bottom:11px}
+.recent-workspace{margin-bottom:14px}
+.recent-workspace p{overflow-wrap:anywhere;margin-bottom:8px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(166px,1fr));gap:12px;margin-bottom:14px}
 .stat{background:var(--sf);border:1px solid var(--bd);border-radius:18px;padding:16px;position:relative;overflow:hidden;animation:up .4s both}
 .stat::after{content:"";position:absolute;right:-24px;top:-24px;width:86px;height:86px;border-radius:50%;background:var(--c,var(--pr));opacity:.13}
@@ -1071,7 +1073,7 @@ var S={cfg:Object.assign({},DEF),profile:null,session:null,KEY:null,lang:'javasc
 tabs:[],active:null,dirty:{},open:{src:true,tests:true},sel:{},bulk:false,fq:'',
 view:'home',chat:[],busy:false,con:[],probs:[],views:[],projects:[],pSel:{},pBulk:false,pq:'',pfilter:'all',psort:'updated',pview:null,
 activity:[],qa:{ran:false,running:false,res:{},ms:0},ollama:{ok:false,models:[]},sbTab:'console',sandH:210,find:{q:'',cs:false}};
-function save(){try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,profile:S.profile,vfs:FS.serialize(),
+function save(){rememberWorkspace();try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,profile:S.profile,vfs:FS.serialize(),
 tabs:S.tabs,active:S.active,open:S.open,views:S.views,projects:S.projects,chat:S.chat.slice(-24),activity:S.activity.slice(0,60),sandH:S.sandH,lang:S.lang}));}catch(e){}}
 var saveT=null;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,400);}
 function load(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(!d)return false;
@@ -1528,32 +1530,91 @@ $('#fsort').value=c.fsort;$('#sand').style.height=S.sandH+'px';
 paint();updateStatus();updateOllamaUI();}
 /* ============ editor ============ */
 
-var nativeWorkspaceRoot=null;
+var nativeWorkspaceRoot=null,workspaceChanging=false;
+var recentWorkspaceKey='excodes.desktop.recent-workspace.v1',recentWorkspace=readRecentWorkspace();
+function readRecentWorkspace(){
+  try{
+    var data=JSON.parse(localStorage.getItem(recentWorkspaceKey));
+    if(!data||typeof data.root!=='string'||!data.root)return null;
+    return data;
+  }catch(error){return null;}
+}
+function rememberWorkspace(){
+  if(!nativeWorkspaceRoot||workspaceChanging)return;
+  recentWorkspace={root:nativeWorkspaceRoot,tabs:S.tabs.slice(),active:S.active,
+    cursor:S.active?codeEl.selectionStart:0,scrollTop:S.active?codeEl.scrollTop:0};
+  try{localStorage.setItem(recentWorkspaceKey,JSON.stringify(recentWorkspace));}catch(error){}
+}
 function nativeInvoke(name,args){var api=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;if(!api)throw new Error('Открой установленную desktop-версию ExCodes');return api(name,args||{});}
-async function openNativeWorkspace(path){
+async function changeWorkspace(action){
+  if(workspaceChanging)throw new Error('Дождись окончания открытия папки');
+  rememberWorkspace();
+  workspaceChanging=true;
   var wasReadOnly=codeEl.readOnly;
   codeEl.readOnly=true;
   try{
     await flushNativeSaves();
+    return await action();
+  }finally{
+    codeEl.readOnly=wasReadOnly;
+    workspaceChanging=false;
+  }
+}
+async function closeNativeWorkspace(){
+  if(!nativeWorkspaceRoot)return;
+  await nativeInvoke('workspace_close');
+  nativeWorkspaceRoot=null;
+}
+async function openNativeWorkspace(path){
+  await changeWorkspace(async function(){
     var root=await nativeInvoke('workspace_open_directory',{path:path});
-    FS.root={type:'dir',content:'',children:{}};FS.stack=[];S.tabs=[];S.active=null;S.dirty={};S.open={};nativeWorkspaceRoot=root;
+    var files=new VFS(),expanded={};
     async function loadDir(rel){
       var entries=await nativeInvoke('workspace_list_directory',{path:rel||null});
       for(var i=0;i<entries.length;i++){
         var item=entries[i];
-        if(item.kind==='dir'){FS.mkdir(item.path,true);S.open[item.path]=true;await loadDir(item.path);}
-        else if(item.kind==='file'&&item.size<=5*1024*1024){
-          try{var data=await nativeInvoke('workspace_read_file',{path:item.path});FS.write(item.path,data,true);}catch(err){console.warn('Пропущен файл '+item.path,err);}
+        if(item.kind==='dir'){
+          files.mkdir(item.path,true);expanded[item.path]=true;
+          await loadDir(item.path);
+        }else if(item.kind==='file'&&item.size<=5*1024*1024){
+          try{var data=await nativeInvoke('workspace_read_file',{path:item.path});files.write(item.path,data,true);}
+          catch(error){console.warn('Пропущен файл '+item.path,error);}
         }
       }
     }
-    await loadDir('');
-    after();go('ide');toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
-  }finally{
-    codeEl.readOnly=wasReadOnly;
-  }
+    try{
+      await loadDir('');
+    }catch(error){
+      try{
+        if(nativeWorkspaceRoot)await nativeInvoke('workspace_open_directory',{path:nativeWorkspaceRoot});
+        else await nativeInvoke('workspace_close');
+      }catch(restoreError){
+        nativeWorkspaceRoot=null;
+        toast('Связь с предыдущей папкой потеряна. Открой её снова.','warn');
+      }
+      throw error;
+    }
+    var previous=recentWorkspace&&recentWorkspace.root===root?recentWorkspace:null;
+    var previousTabs=previous&&Array.isArray(previous.tabs)?previous.tabs:[];
+    FS=files;nativeWorkspaceRoot=root;S.dirty={};S.open=expanded;S.sel={};
+    S.tabs=previousTabs.filter(function(path){
+      var node=typeof path==='string'&&files.get(path);
+      return node&&node.type==='file';
+    });
+    S.active=previous&&S.tabs.includes(previous.active)?previous.active:(S.tabs[0]||null);
+    go('ide');after();
+    if(previous&&S.active&&S.active===previous.active){
+      var cursor=Number.isInteger(previous.cursor)?clamp(previous.cursor,0,codeEl.value.length):0;
+      codeEl.setSelectionRange(cursor,cursor);
+      codeEl.scrollTop=Number.isFinite(previous.scrollTop)?Math.max(0,previous.scrollTop):0;
+      syncScroll();updatePos();
+    }
+    toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
+  });
+  rememberWorkspace();
 }
 async function nativeMutate(name,args){
+  if(workspaceChanging)throw new Error('Дождись окончания открытия папки');
   if(!nativeWorkspaceRoot)return;
   if(name!=='workspace_rename_entry'&&name!=='workspace_delete_entry')return nativeInvoke(name,args);
   var wasReadOnly=codeEl.readOnly;
@@ -1630,10 +1691,18 @@ function paint(){var v=codeEl.value;
 if(S.cfg.hl)hlEl.innerHTML=highlight(v,langOf(S.active||''))+'\n';else hlEl.textContent=v+'\n';
 var n=gutterLines(v),g='';for(var i=1;i<=n;i++)g+=i+'\n';gutEl.textContent=g;syncScroll();updatePos();}
 function syncScroll(){hlEl.scrollTop=codeEl.scrollTop;hlEl.scrollLeft=codeEl.scrollLeft;gutEl.scrollTop=codeEl.scrollTop;}
-codeEl.addEventListener('scroll',syncScroll);
+var rememberWorkspaceTimer;
+function rememberAfterCursorChange(){
+  if(!nativeWorkspaceRoot||workspaceChanging)return;
+  clearTimeout(rememberWorkspaceTimer);
+  rememberWorkspaceTimer=setTimeout(rememberWorkspace,200);
+}
+codeEl.addEventListener('scroll',function(){syncScroll();rememberAfterCursorChange();});
+window.addEventListener('pagehide',rememberWorkspace);
 codeEl.addEventListener('input',function(){if(!S.active)return;FS.rewrite(S.active,codeEl.value);S.dirty[S.active]=true;
 paint();renderTabs();updateStatus();saveSoon();scheduleNativeSave(S.active,codeEl.value);clearTimeout(probT);probT=setTimeout(computeProblems,600);});
-codeEl.addEventListener('keyup',updatePos);codeEl.addEventListener('click',updatePos);
+function updateEditorCursor(){updatePos();rememberAfterCursorChange();}
+codeEl.addEventListener('keyup',updateEditorCursor);codeEl.addEventListener('click',updateEditorCursor);
 codeEl.addEventListener('keydown',function(e){if(e.key==='Tab'){e.preventDefault();
 var s=codeEl.selectionStart,en=codeEl.selectionEnd,pad='';for(var i=0;i<S.cfg.tab;i++)pad+=' ';
 codeEl.value=codeEl.value.slice(0,s)+pad+codeEl.value.slice(en);codeEl.selectionStart=codeEl.selectionEnd=s+pad.length;
@@ -2477,8 +2546,10 @@ else{var ex=S.projects.filter(function(x){return x.id===id;})[0];if(ex)write(ex)
 function getWs(p){if(p.enc&&p.box){if(!S.KEY)return Promise.reject(new Error('нужен ключ'));return decObj(S.KEY,p.box);}
 return Promise.resolve(p.plain);}
 function openProject(id){var p=S.projects.filter(function(x){return x.id===id;})[0];if(!p)return;
-getWs(p).then(function(ws){loadWs(ws);snd('unlock');toast('Проект открыт: '+p.name,'ok');logAct('vault','Открыт проект '+p.name,'info');})
-.catch(function(){snd('err');toast('Проект зашифрован — разблокируй Vault фразой','err');});}
+getWs(p).then(function(ws){
+return changeWorkspace(async function(){await closeNativeWorkspace();loadWs(ws);snd('unlock');toast('Проект открыт: '+p.name,'ok');logAct('vault','Открыт проект '+p.name,'info');});
+},function(){snd('err');toast('Проект зашифрован — разблокируй Vault фразой','err');})
+.catch(function(error){toast('Не удалось переключить проект: '+String(error),'err');});}
 function renameProject(id){var p=S.projects.filter(function(x){return x.id===id;})[0];if(!p)return;
 ask('Переименовать проект',p.name,function(v){return v?null:'Введите название';},function(v){
 p.name=v;p.updated=Date.now();save();renderVault();snd('ok');toast('Переименовано','ok');},'Сохранить');}
@@ -2582,6 +2653,10 @@ var tp=0,tf=0;SUITES.forEach(function(s){var st=suiteStat(s);tp+=st.p;tf+=st.f;}
 var encN=S.projects.filter(function(p){return p.enc;}).length;
 var h='<div class="hero"><h2>Привет, '+esc((S.profile&&S.profile.name)||'разработчик')+'</h2><p>Открой папку проекта или создай файл, чтобы начать работу.</p>'+
 '<div class="qbar"><button class="tb p big" data-go="ide">Открыть редактор</button><button class="tb big" data-go="qa">Прогнать тесты</button><button class="tb big" data-go="pub">Опубликовать</button></div></div>';
+if(recentWorkspace&&window.__TAURI__){
+h+='<section class="panel recent-workspace"><h3>Последняя папка проекта</h3><p class="cs mono">'+esc(recentWorkspace.root)+'</p>'+
+'<div class="qbar"><button class="tb p" id="resumeWorkspace">Продолжить работу</button><button class="tb" id="pickAnotherWorkspace">Открыть другую папку</button></div></section>';
+}
 h+='<div class="stats">'+
 '<div class="stat" style="--c:var(--pr)"><span>Файлов в проекте</span><b>'+FS.files().length+'</b><i>'+fbytes(FS.bytes())+'</i></div>'+
 '<div class="stat" style="--c:var(--cy)"><span>Проектов в Vault</span><b>'+S.projects.length+'</b><i>'+encN+' под AES-256</i></div>'+
@@ -2599,7 +2674,17 @@ h+='<div class="panel"><h3>Модули</h3><div class="cs2">Всё внутри
 h+='<div class="panel"><h3>Последние события</h3><div class="logs">'+
 (S.activity.length?S.activity.slice(0,7).map(function(a){return logRow(a);}).join(''):'<div class="empty">Пока пусто — начни работать.</div>')+'</div></div>';
 $('#homeBody').innerHTML=h;
-$$('#homeBody [data-go]').forEach(function(b){b.onclick=function(){go(b.dataset.go);};});}
+$$('#homeBody [data-go]').forEach(function(b){b.onclick=function(){go(b.dataset.go);};});
+if($('#resumeWorkspace'))$('#resumeWorkspace').onclick=async function(){
+  var button=this;
+  button.disabled=true;
+  try{
+    if(nativeWorkspaceRoot===recentWorkspace.root)go('ide');
+    else await openNativeWorkspace(recentWorkspace.root);
+  }catch(error){toast('Не удалось открыть последнюю папку: '+String(error),'err');}
+  finally{button.disabled=false;}
+};
+if($('#pickAnotherWorkspace'))$('#pickAnotherWorkspace').onclick=chooseWorkspace;}
 function logRow(a){var map={run:['var(--ins)','var(--in)','<path d="M8 5v14l11-7z"/>'],edit:['var(--ps)','var(--pd)','<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>'],
 export:['var(--oks)','var(--ok)','<path d="M12 3v12m0 0 4-4m-4 4-4-4"/>'],agent:['var(--ps)','var(--pr)','<circle cx="12" cy="12" r="4"/>'],
 vault:['var(--wns)','var(--wn)','<rect x="4" y="10" width="16" height="11" rx="2"/>'],test:['var(--oks)','var(--ok)','<path d="m5 13 4 4L19 7"/>'],
@@ -2705,7 +2790,10 @@ b.innerHTML='<span class="go"><svg viewBox="0 0 24 24" width="13" height="13" fi
 b.onclick=function(){startLang(L.id);};
 g.appendChild(b);});
 }
-function startLang(id){
+async function startLang(id){
+try{
+await changeWorkspace(async function(){
+await closeNativeWorkspace();
 FS=new VFS();
 starterFor(id).forEach(function(a){
 if(a.type==='create_folder')FS.mkdir(a.path,true);
@@ -2718,6 +2806,8 @@ if(m){S.tabs=[m];S.active=m;}
 S.chat=[{role:'agent',text:'Привет! Я агент ExCodes. Язык: '+(LANGS.filter(function(x){return x.id===id;})[0]||LANGS[0]).n+'. Стартовый репозиторий создан. Скажи «исправь», «тесты», «readme», «объясни» или «запусти».'}];
 $('#gate').hidden=false;$('#app').hidden=true;$('#lockBtn').hidden=true;setTab('phrase');
 toast('Создан проект на '+(LANGS.filter(function(x){return x.id===id;})[0]||LANGS[0]).n,'ok');
+});
+}catch(error){toast('Не удалось переключить проект: '+String(error),'err');}
 }
 /* ============ auth ============ */
 var D=null,tab='phrase';
@@ -2821,7 +2911,7 @@ $('#themeBtn').onclick=function(){S.cfg.theme=S.cfg.theme==='dark'?'light':'dark
 $('#lockBtn').onclick=function(){lock(false);};
 $('#userPill').onclick=function(){if(S.session)go('vault');};
 $('#nfBtn').onclick=function(){newFile('');};
-$('#wsOpen').onclick=async function(){
+async function chooseWorkspace(){
   var button=this;
   button.disabled=true;
   try{
@@ -2832,7 +2922,8 @@ $('#wsOpen').onclick=async function(){
   }finally{
     button.disabled=false;
   }
-};
+}
+$('#wsOpen').onclick=chooseWorkspace;
 $('#ndBtn').onclick=newDir;
 $('#bulkBtn').onclick=function(){S.bulk=!S.bulk;if(!S.bulk)S.sel={};renderTree();snd('tick');};
 $('#findBtn').onclick=function(){go('find');};
