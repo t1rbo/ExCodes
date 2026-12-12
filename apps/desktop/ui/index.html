@@ -1547,7 +1547,7 @@ function rememberWorkspace(){
 }
 function nativeInvoke(name,args){var api=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;if(!api)throw new Error('Открой установленную desktop-версию ExCodes');return api(name,args||{});}
 async function changeWorkspace(action){
-  if(workspaceChanging)throw new Error('Дождись окончания открытия папки');
+  if(workspaceChanging)throw new Error('Дождись завершения операции с папкой');
   rememberWorkspace();
   workspaceChanging=true;
   var wasReadOnly=codeEl.readOnly;
@@ -1614,21 +1614,13 @@ async function openNativeWorkspace(path){
   rememberWorkspace();
 }
 async function nativeMutate(name,args){
-  if(workspaceChanging)throw new Error('Дождись окончания открытия папки');
+  if(workspaceChanging)throw new Error('Дождись завершения операции с папкой');
   if(!nativeWorkspaceRoot)return;
-  if(name!=='workspace_rename_entry'&&name!=='workspace_delete_entry')return nativeInvoke(name,args);
-  var wasReadOnly=codeEl.readOnly;
-  codeEl.readOnly=true;
-  try{
-    await flushNativeSaves();
-    return await nativeInvoke(name,args);
-  }finally{
-    codeEl.readOnly=wasReadOnly;
-  }
+  return changeWorkspace(function(){return nativeInvoke(name,args);});
 }
 var nativeSaves=new Map();
 function scheduleNativeSave(path,content){
-  if(!nativeWorkspaceRoot)return;
+  if(!nativeWorkspaceRoot||workspaceChanging)return;
   var entry=nativeSaves.get(path);
   if(!entry){
     entry={content:content,timer:null,saving:null};
@@ -1699,11 +1691,11 @@ function rememberAfterCursorChange(){
 }
 codeEl.addEventListener('scroll',function(){syncScroll();rememberAfterCursorChange();});
 window.addEventListener('pagehide',rememberWorkspace);
-codeEl.addEventListener('input',function(){if(!S.active)return;FS.rewrite(S.active,codeEl.value);S.dirty[S.active]=true;
+codeEl.addEventListener('input',function(){if(codeEl.readOnly||!S.active)return;FS.rewrite(S.active,codeEl.value);S.dirty[S.active]=true;
 paint();renderTabs();updateStatus();saveSoon();scheduleNativeSave(S.active,codeEl.value);clearTimeout(probT);probT=setTimeout(computeProblems,600);});
 function updateEditorCursor(){updatePos();rememberAfterCursorChange();}
 codeEl.addEventListener('keyup',updateEditorCursor);codeEl.addEventListener('click',updateEditorCursor);
-codeEl.addEventListener('keydown',function(e){if(e.key==='Tab'){e.preventDefault();
+codeEl.addEventListener('keydown',function(e){if(e.key==='Tab'&&!codeEl.readOnly){e.preventDefault();
 var s=codeEl.selectionStart,en=codeEl.selectionEnd,pad='';for(var i=0;i<S.cfg.tab;i++)pad+=' ';
 codeEl.value=codeEl.value.slice(0,s)+pad+codeEl.value.slice(en);codeEl.selectionStart=codeEl.selectionEnd=s+pad.length;
 codeEl.dispatchEvent(new Event('input'));}});
@@ -1912,6 +1904,42 @@ if(a==='r')renameNode(p);if(a==='d')delNode(p);};});snd('click');}
 function updateBulk(){var n=Object.keys(S.sel).length;$('#bulkbar').hidden=!S.bulk;$('#bulkn').textContent=n+' выбрано';$('#bulkBtn').classList.toggle('on',S.bulk);}
 function bulkFiles(){var o={};Object.keys(S.sel).forEach(function(p){var n=FS.get(p);if(!n)return;
 if(n.type==='file')o[p]=1;else FS.walk(function(q,m){if(m.type==='file')o[q]=1;},p,n);});return Object.keys(o);}
+async function deleteSelectedFiles(paths,onDisk){
+  var removed=[],failed=[];
+  if(onDisk){
+    for(var path of paths){
+      try{
+        await nativeInvoke('workspace_delete_entry',{path:path});
+        removed.push(path);
+      }catch(error){
+        failed.push(path);
+        clog('Не удалось удалить '+path+': '+String(error),'err');
+      }
+    }
+  }else{
+    FS.snap();
+    removed=paths;
+  }
+
+  var removedPaths=new Set(removed);
+  removed.forEach(function(path){FS.rm(path);delete S.dirty[path];});
+  S.tabs=S.tabs.filter(function(path){return !removedPaths.has(path);});
+  if(removedPaths.has(S.active))S.active=S.tabs[S.tabs.length-1]||null;
+  S.sel=Object.fromEntries(failed.map(function(path){return [path,1];}));
+  after();
+
+  if(onDisk){
+    if(failed.length){
+      toast('Удалено с диска: '+removed.length+'. Не удалось удалить: '+failed.length+'. Подробности в консоли.','err');
+    }else{
+      toast('Удалено с диска: '+removed.length,'ok');
+    }
+  }else{
+    toast('Удалено: '+removed.length,'warn',{label:'Отменить',fn:function(){
+      FS.undo();after();snd('ok');toast('Восстановлено','ok');
+    }});
+  }
+}
 function renderViews(){var v=$('#fviews');
 v.innerHTML='<button class="vw'+(!S.fq?' on':'')+'" data-v="">Все</button>'+
 S.views.map(function(x){return '<button class="vw'+(S.fq===x.q?' on':'')+'" data-v="'+x.id+'">'+esc(x.name)+' <b data-del="'+x.id+'">×</b></button>';}).join('')+
@@ -2935,11 +2963,21 @@ $('#fsort').onchange=function(e){S.cfg.fsort=e.target.value;renderTree();saveSoo
 $('#bAll').onclick=function(){FS.files().forEach(function(p){S.sel[p]=1;});renderTree();};
 $('#bNone').onclick=function(){S.sel={};renderTree();};
 $('#bZip').onclick=function(){var f=bulkFiles();if(!f.length){toast('Ничего не выбрано','warn');return;}exportZip(f);};
-$('#bDel').onclick=function(){var f=bulkFiles();if(!f.length){toast('Ничего не выбрано','warn');return;}
-confirm2('Удалить '+f.length+' файлов?','Откатывается одним undo.','Удалить',function(){
-FS.snap();f.forEach(function(p){FS.rm(p);});S.tabs=S.tabs.filter(function(t){return f.indexOf(t)<0;});
-if(f.indexOf(S.active)>=0)S.active=S.tabs[S.tabs.length-1]||null;S.sel={};clog('bulk delete: '+f.length,'warn');snd('err');after();
-if(nativeWorkspaceRoot){toast('Удалено с диска: '+f.length+' файлов','warn');}else{toast('Удалено: '+f.length,'warn',{label:'Отменить',fn:function(){FS.undo();after();toast('Восстановлено','ok');}});}},true);};
+$('#bDel').onclick=function(){
+  var paths=bulkFiles();
+  if(!paths.length){toast('Ничего не выбрано','warn');return;}
+  var project=FS.root,root=nativeWorkspaceRoot;
+  confirm2('Удалить выбранные файлы ('+paths.length+')?',
+    root?'Файлы будут удалены с диска без возможности отмены в ExCodes.':'Удаление можно отменить.',
+    'Удалить',async function(){
+      try{
+        if(workspaceChanging)throw new Error('Дождись завершения операции с папкой');
+        if(FS.root!==project||nativeWorkspaceRoot!==root)throw new Error('Проект уже сменился');
+        if(root)await changeWorkspace(function(){return deleteSelectedFiles(paths,true);});
+        else await deleteSelectedFiles(paths,false);
+      }catch(error){toast('Не удалось удалить файлы: '+String(error),'err');}
+    },true);
+};
 $$('.stb').forEach(function(b){b.onclick=function(){setSb(b.dataset.sb);snd('tick');};});
 $('#pvRefresh').onclick=function(){$('#sand').classList.remove('col');setSb('preview');snd('ok');toast('Превью обновлено','ok');};
 $('#conClear').onclick=function(){$('#conBody').innerHTML='';S.con=[];$('#cCon').textContent='0';updateCtx();snd('tick');};
