@@ -128,6 +128,10 @@ impl Workspace {
         operation(root)
     }
 
+    pub fn selected_directory(&self) -> Result<std::path::PathBuf, String> {
+        self.with_root(|root| Ok(root.to_path_buf()))
+    }
+
     pub fn list(&self, path: Option<&str>) -> Result<Vec<WorkspaceEntry>, String> {
         self.with_root(|root| {
             let dir = match path {
