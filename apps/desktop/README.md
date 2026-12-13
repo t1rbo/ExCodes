@@ -71,6 +71,18 @@ JavaScript still runs in the existing Web Worker; HTML uses the built-in preview
 
 These are guardrails, **not a security sandbox**. Child programs run with the current Windows user's permissions and may access files, devices and network resources allowed to that account. Do not run untrusted code. OS-level memory limits, restricted filesystem/network access, interactive terminal input, cancellation UI and project-folder execution are future work.
 
+## Desktop editor in 1.0.0-beta.3
+
+- Open a folder to index paths. Text loads when opening a file, restoring tabs or performing a project operation such as search. The console lists files above 5 MiB that were skipped.
+- Use Ctrl+Space or type two characters to suggest language keywords and names from nearby code. Accept with Tab or Enter, dismiss with Escape.
+- The file bar shows the path, save state and History. Opening a folder with a pending recovery copy displays the disk version read-only until you choose whether to restore the draft or keep the disk version.
+- Disk file edits create local, unencrypted recovery copies and periodic versions. The limit is 256,000 UTF-16 code units per file, ten versions per file and a shared storage budget. Some common credential filenames are excluded. Disable and clear local copies in settings before editing confidential material. Virtual project history is in memory. Keep separate backups.
+- Ctrl+Backquote opens the command panel. Each command starts a fresh cmd.exe or /bin/sh in the selected folder after a native confirmation. Commands have your user permissions, including access outside the project. Only run commands you trust. Output appears on completion, capped at 64 KiB. The shell times out after 120 seconds and child processes may remain running. Interactive input and persistent shell state are unavailable. Reopen the folder to refresh external edits before editing affected files.
+
+### Editor regression checks
+
+With Playwright and Chromium installed, run `node tests/workspace-loading.cjs` and `node tests/editor-tools.cjs` in this directory. Optionally set `CHROME_PATH` to a Chromium executable. These tests use simulated Tauri commands. Run `cargo test --manifest-path src-tauri/Cargo.toml` for the Rust command runner.
+
 ## Current limitations
 - In the desktop editor, open a project folder to work with files on disk.
 - Python and compiler runtimes must be installed separately by the user.

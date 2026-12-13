@@ -9,6 +9,47 @@ use tauri::Manager;
 mod ai_diagnostics;
 mod cloud_ai;
 mod workspace;
+mod terminal;
+
+#[tauri::command]
+async fn terminal_run(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Workspace>,
+    root: String,
+    line: String,
+) -> Result<(i32, String), String> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static RUNNING: AtomicBool = AtomicBool::new(false);
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) { RUNNING.store(false, Ordering::Release); }
+    }
+
+    terminal::validate(&line)?;
+    let directory = state.selected_directory()?;
+    if directory.to_string_lossy() != root {
+        return Err("Папка проекта изменилась".into());
+    }
+    if RUNNING.swap(true, Ordering::AcqRel) {
+        return Err("Дождитесь завершения предыдущей команды".into());
+    }
+    let guard = Guard;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        let prompt = format!(
+            "Команда получит ваши права на компьютере и сможет изменять файлы вне проекта.\n\nПапка: {root}\n\nКоманда: {line}"
+        );
+        if !app.dialog().message(prompt).title("ExCodes — выполнить команду?")
+            .buttons(MessageDialogButtons::OkCancel).blocking_show() {
+            return Err("Запуск отменён".into());
+        }
+        if app.state::<Workspace>().selected_directory()? != directory {
+            return Err("Папка проекта изменилась".into());
+        }
+        terminal::run(&directory, &line, std::time::Duration::from_secs(120))
+    }).await.map_err(|e| e.to_string())?
+}
 
 #[repr(C)]
 struct CoreInfo {
@@ -199,6 +240,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             core_status,
+            terminal_run,
             sync_window_theme,
             hardware_probe,
             ai_diagnostics,
