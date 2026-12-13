@@ -869,7 +869,7 @@ VFS.prototype.split=function(p){return String(p||'').split(/[\\/]/).filter(funct
 VFS.prototype.valid=function(a){return a.length>0&&a.indexOf('..')<0;};
 VFS.prototype.node=function(a){var c=this.root;for(var i=0;i<a.length;i++){if(!c||c.type!=='dir'||!c.children[a[i]])return null;c=c.children[a[i]];}return c;};
 VFS.prototype.get=function(p){var a=this.split(p);return this.valid(a)?this.node(a):null;};
-VFS.prototype.clone=function(n){var c={type:n.type,content:n.content||'',children:{}};for(var k in n.children)c.children[k]=this.clone(n.children[k]);return c;};
+VFS.prototype.clone=function(n){var c={type:n.type,content:n.content||'',children:{}};if(n.deferredSize!=null)c.deferredSize=n.deferredSize;for(var k in n.children)c.children[k]=this.clone(n.children[k]);return c;};
 VFS.prototype.snap=function(){this.stack.push(this.clone(this.root));if(this.stack.length>50)this.stack.shift();};
 VFS.prototype.undo=function(){if(!this.stack.length)return false;this.root=this.stack.pop();return true;};
 VFS.prototype.mkdir=function(p,parents){var a=this.split(p);if(!this.valid(a))return E_PATH;if(this.node(a))return E_EXIST;var c=this.root;
@@ -877,7 +877,7 @@ for(var i=0;i<a.length;i++){var k=a[i];if(!c.children[k]){if(i<a.length-1&&!pare
 VFS.prototype.write=function(p,content,parents){var a=this.split(p);if(!this.valid(a))return E_PATH;if(this.node(a))return E_EXIST;var name=a.pop(),c=this.root;
 for(var i=0;i<a.length;i++){var k=a[i];if(!c.children[k]){if(!parents)return E_FOUND;c.children[k]={type:'dir',content:'',children:{}};}if(c.children[k].type!=='dir')return E_DIR;c=c.children[k];}
 c.children[name]={type:'file',content:String(content==null?'':content),children:{}};return OK;};
-VFS.prototype.rewrite=function(p,content){var a=this.split(p);if(!this.valid(a))return E_PATH;var n=this.node(a);if(!n)return E_FOUND;if(n.type!=='file')return E_FILE;n.content=String(content==null?'':content);return OK;};
+VFS.prototype.rewrite=function(p,content){var a=this.split(p);if(!this.valid(a))return E_PATH;var n=this.node(a);if(!n)return E_FOUND;if(n.type!=='file')return E_FILE;delete n.deferredSize;n.content=String(content==null?'':content);return OK;};
 VFS.prototype.rm=function(p){var a=this.split(p);if(!this.valid(a))return E_PATH;if(!this.node(a))return E_FOUND;var name=a.pop(),par=this.node(a);if(!par)return E_PATH;delete par.children[name];return OK;};
 VFS.prototype.rename=function(from,to){var a=this.split(from),b=this.split(to);if(!this.valid(a)||!this.valid(b))return E_PATH;
 var n=this.node(a);if(!n)return E_FOUND;if(this.node(b))return E_EXIST;
@@ -887,14 +887,14 @@ var ap=this.node(a.slice(0,-1));if(!ap)return E_PATH;
 delete ap.children[a[a.length-1]];bp.children[b[b.length-1]]=n;return OK;};
 VFS.prototype.keys=function(n){var mode=S.cfg.fsort;var ks=Object.keys(n.children);ks.sort(function(x,y){var A=n.children[x],B=n.children[y];
 if(A.type!==B.type)return A.type==='dir'?-1:1;
-if(mode==='size'){var d=(B.content||'').length-(A.content||'').length;if(d)return d;}
+if(mode==='size'){var d=fileSize(B)-fileSize(A);if(d)return d;}
 if(mode==='type'){var ex=x.split('.').pop(),ey=y.split('.').pop();if(ex!==ey)return ex.localeCompare(ey);}
 return x.localeCompare(y);});return ks;};
 VFS.prototype.walk=function(cb,path,node){node=node||this.root;path=path||'';var ks=this.keys(node);
 for(var i=0;i<ks.length;i++){var k=ks[i],p=path?path+'/'+k:k;cb(p,node.children[k]);if(node.children[k].type==='dir')this.walk(cb,p,node.children[k]);}};
 VFS.prototype.files=function(){var o=[];this.walk(function(p,n){if(n.type==='file')o.push(p);});return o;};
 VFS.prototype.read=function(p){var n=this.get(p);return n&&n.type==='file'?n.content:'';};
-VFS.prototype.bytes=function(){var b=0;this.walk(function(p,n){if(n.type==='file')b+=(n.content||'').length;});return b;};
+VFS.prototype.bytes=function(){var b=0;this.walk(function(p,n){if(n.type==='file')b+=fileSize(n);});return b;};
 VFS.prototype.serialize=function(){return JSON.stringify(this.root);};
 VFS.prototype.load=function(s){try{var r=JSON.parse(s);if(r&&r.type==='dir'){this.root=r;this.stack=[];return true;}}catch(e){}return false;};
 var FS=new VFS();
@@ -1073,8 +1073,10 @@ var S={cfg:Object.assign({},DEF),profile:null,session:null,KEY:null,lang:'javasc
 tabs:[],active:null,dirty:{},open:{src:true,tests:true},sel:{},bulk:false,fq:'',
 view:'home',chat:[],busy:false,con:[],probs:[],views:[],projects:[],pSel:{},pBulk:false,pq:'',pfilter:'all',psort:'updated',pview:null,
 activity:[],qa:{ran:false,running:false,res:{},ms:0},ollama:{ok:false,models:[]},sbTab:'console',sandH:210,find:{q:'',cs:false}};
-function save(){rememberWorkspace();try{localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,profile:S.profile,vfs:FS.serialize(),
-tabs:S.tabs,active:S.active,open:S.open,views:S.views,projects:S.projects,chat:S.chat.slice(-24),activity:S.activity.slice(0,60),sandH:S.sandH,lang:S.lang}));}catch(e){}}
+function save(){rememberWorkspace();try{
+var local=nativeWorkspaceRoot?JSON.parse(localStorage.getItem(LS)||'{}'):null;
+localStorage.setItem(LS,JSON.stringify({cfg:S.cfg,profile:S.profile,vfs:local?local.vfs:FS.serialize(),
+tabs:local?local.tabs:S.tabs,active:local?local.active:S.active,open:local?local.open:S.open,views:S.views,projects:S.projects,chat:S.chat.slice(-24),activity:S.activity.slice(0,60),sandH:S.sandH,lang:S.lang}));}catch(e){}}
 var saveT=null;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,400);}
 function load(){try{var d=JSON.parse(localStorage.getItem(LS)||'null');if(!d)return false;
 S.cfg=Object.assign({},DEF,d.cfg||{});S.profile=d.profile||null;S.session=null;
@@ -1531,6 +1533,48 @@ paint();updateStatus();updateOllamaUI();}
 /* ============ editor ============ */
 
 var nativeWorkspaceRoot=null,workspaceChanging=false;
+var openRequest=0, workspaceRevision=0, diskReads=new WeakMap();
+function fileSize(node){return node.deferredSize!=null?node.deferredSize:(node.content||'').length;}
+function pendingFile(path){var node=FS.get(path);return node&&node.deferredSize!=null;}
+function readIndexedFile(tree,path){
+  var node=tree.get(path);
+  if(!node||node.deferredSize==null)return Promise.resolve();
+  if(diskReads.has(node))return diskReads.get(node);
+  var job=Promise.resolve().then(function(){
+    return nativeInvoke('workspace_read_file',{path:path});
+  }).then(function(data){
+    if(tree.get(path)!==node||node.deferredSize==null)return;
+    node.content=data;
+    delete node.deferredSize;
+    delete node.readError;
+  }).catch(function(error){
+    node.readError=String(error);
+    throw error;
+  }).finally(function(){diskReads.delete(node);});
+  diskReads.set(node,job);
+  return job;
+}
+// Keep project operations from consuming empty placeholders. Limit simultaneous IPC reads.
+async function loadContents(paths,allowPartial){
+  var tree=FS,root=tree.root,revision=workspaceRevision,queue=paths.filter(pendingFile),failed=[],next=0;
+  if(!queue.length)return true;
+  if(workspaceChanging||!nativeWorkspaceRoot)return false;
+  async function reader(){
+    while(next<queue.length&&FS.root===root&&revision===workspaceRevision&&!workspaceChanging){
+      var path=queue[next++];
+      try{await readIndexedFile(tree,path);}
+      catch(error){failed.push(path);console.warn(path,error);}
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(4,queue.length)},reader));
+  if(FS.root!==root||revision!==workspaceRevision||workspaceChanging||queue.some(function(p){return !tree.get(p);}))return false;
+  if(queue.some(function(p){return pendingFile(p)&&!failed.includes(p);}))return false;
+  if(failed.length){
+    toast('Не удалось прочитать: '+failed[0]+(failed.length>1?' и ещё '+(failed.length-1):''),'warn');
+    if(!allowPartial)return false;
+  }
+  return true;
+}
 var recentWorkspaceKey='excodes.desktop.recent-workspace.v1',recentWorkspace=readRecentWorkspace();
 function readRecentWorkspace(){
   try{
@@ -1550,6 +1594,7 @@ async function changeWorkspace(action){
   if(workspaceChanging)throw new Error('Дождись завершения операции с папкой');
   rememberWorkspace();
   workspaceChanging=true;
+  ++workspaceRevision;
   var wasReadOnly=codeEl.readOnly;
   codeEl.readOnly=true;
   try{
@@ -1568,7 +1613,8 @@ async function closeNativeWorkspace(){
 async function openNativeWorkspace(path){
   await changeWorkspace(async function(){
     var root=await nativeInvoke('workspace_open_directory',{path:path});
-    var files=new VFS(),expanded={};
+    var files=new VFS(),expanded={},skipped=[];
+    ++openRequest;
     async function loadDir(rel){
       var entries=await nativeInvoke('workspace_list_directory',{path:rel||null});
       for(var i=0;i<entries.length;i++){
@@ -1576,9 +1622,9 @@ async function openNativeWorkspace(path){
         if(item.kind==='dir'){
           files.mkdir(item.path,true);expanded[item.path]=true;
           await loadDir(item.path);
-        }else if(item.kind==='file'&&item.size<=5*1024*1024){
-          try{var data=await nativeInvoke('workspace_read_file',{path:item.path});files.write(item.path,data,true);}
-          catch(error){console.warn('Пропущен файл '+item.path,error);}
+        }else if(item.kind==='file'){
+          if(item.size>5*1024*1024){skipped.push(item.path);continue;}
+          if(files.write(item.path,'',true)===OK)files.get(item.path).deferredSize=item.size;
         }
       }
     }
@@ -1596,10 +1642,15 @@ async function openNativeWorkspace(path){
     }
     var previous=recentWorkspace&&recentWorkspace.root===root?recentWorkspace:null;
     var previousTabs=previous&&Array.isArray(previous.tabs)?previous.tabs:[];
+    for(let path of previousTabs){
+      if(typeof path!=='string'||!files.get(path))continue;
+      try{await readIndexedFile(files,path);}
+      catch(error){clog('Не удалось восстановить вкладку '+path+': '+error,'warn');}
+    }
     FS=files;nativeWorkspaceRoot=root;S.dirty={};S.open=expanded;S.sel={};
     S.tabs=previousTabs.filter(function(path){
       var node=typeof path==='string'&&files.get(path);
-      return node&&node.type==='file';
+      return node&&node.type==='file'&&node.deferredSize==null;
     });
     S.active=previous&&S.tabs.includes(previous.active)?previous.active:(S.tabs[0]||null);
     go('ide');after();
@@ -1609,7 +1660,10 @@ async function openNativeWorkspace(path){
       codeEl.scrollTop=Number.isFinite(previous.scrollTop)?Math.max(0,previous.scrollTop):0;
       syncScroll();updatePos();
     }
-    toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
+    if(skipped.length){
+      skipped.forEach(function(p){clog('Файл больше 5 МиБ: '+p,'warn');});
+      toast('Пропущено файлов больше 5 МиБ: '+skipped.length+'. Список в консоли.','warn');
+    }else toast('Папка открыта: '+root,'ok');logAct('workspace','Открыта папка '+root,'ok');
   });
   rememberWorkspace();
 }
@@ -1666,15 +1720,23 @@ async function flushNativeSaves(){
   }
 }
 var codeEl=$('#code'),hlEl=$('#hl'),gutEl=$('#gut');
-function openFile(p){var n=FS.get(p);if(!n||n.type!=='file')return;
+async function openFile(p,line){
+if(workspaceChanging)return;
+var n=FS.get(p),request=++openRequest;
+if(!n||n.type!=='file')return;
+if(pendingFile(p)){
+  if(!await loadContents([p])||request!==openRequest||FS.get(p)!==n)return;
+  computeProblems();
+}
 if(S.tabs.indexOf(p)<0)S.tabs.push(p);S.active=p;S.view='ide';
 renderRail();renderTabs();renderEditor();renderTree();switchView();saveSoon();
+if(line)gotoLine(line);
 if(innerWidth<=1040)$('#side').hidden=true;}
 function renderTabs(){var t=$('#tabs');t.innerHTML='';
 S.tabs.forEach(function(p){var b=document.createElement('button');b.className='tab'+(p===S.active?' act':'');
 b.innerHTML=(S.dirty[p]?'<span class="dr"></span>':'')+'<span>'+esc(p.split('/').pop())+'</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
 b.onclick=function(e){if(e.target.closest('.x'))closeTab(p);else openFile(p);};t.appendChild(b);});}
-function closeTab(p){S.tabs=S.tabs.filter(function(x){return x!==p;});if(!nativeWorkspaceRoot)delete S.dirty[p];
+function closeTab(p){++openRequest;S.tabs=S.tabs.filter(function(x){return x!==p;});if(!nativeWorkspaceRoot)delete S.dirty[p];
 if(S.active===p)S.active=S.tabs[S.tabs.length-1]||null;renderTabs();renderEditor();saveSoon();}
 function renderEditor(){var has=!!S.active&&!!FS.get(S.active);
 $('#edempty').hidden=has;$('#edbox').hidden=!has;if(!has)return;
@@ -1712,20 +1774,25 @@ function gotoLine(line){
   updatePos();
 }
 var probT=null;
-function computeProblems(){var all=[];FS.files().forEach(function(p){all=all.concat(lint(p,FS.read(p)));});
+function computeProblems(){var all=[];FS.files().forEach(function(p){if(!pendingFile(p))all=all.concat(lint(p,FS.read(p)));});
 S.probs=all.slice(0,250);renderProblems();updateStatus();updateCtx();}
 function renderProblems(){var b=$('#probBody');b.innerHTML='';
 var n=S.probs.filter(function(p){return p.level!=='info';}).length;$('#cProb').textContent=n;
 if(!S.probs.length){b.innerHTML='<div class="empty">Проблем не найдено. Проверены скобки, строки и стиль всех файлов.</div>';return;}
 S.probs.forEach(function(p){var el=document.createElement('div');el.className='pr';
 el.innerHTML='<span class="lv '+p.level+'">'+(p.level==='err'?'ERR':'WARN')+'</span><span><span>'+esc(p.msg)+'</span><br><span style="color:var(--mu);font-size:10.5px">'+esc(p.path)+':'+p.line+'</span></span>';
-el.onclick=function(){openFile(p.path);gotoLine(p.line);};b.appendChild(el);});}
+el.onclick=function(){openFile(p.path,p.line);};b.appendChild(el);});}
 /* ============ tree ============ */
 var I_FILE='<svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
 var I_DIR='<svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 var I_CH='<svg class="tw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg>';
 function renderTree(){var box=$('#tree');box.innerHTML='';var q=S.fq.toLowerCase();
-function dirOk(p){if(!q)return true;return FS.files().some(function(f){return f.indexOf(p+'/')===0&&f.toLowerCase().indexOf(q)>=0;});}
+var matches=new Set();
+if(q)FS.files().forEach(function(f){
+  if(!f.toLowerCase().includes(q))return;
+  for(var i=f.indexOf('/');i>=0;i=f.indexOf('/',i+1))matches.add(f.slice(0,i));
+});
+function dirOk(p){return !q||matches.has(p);}
 function build(node,path,depth,cont){FS.keys(node).forEach(function(k){
 var p=path?path+'/'+k:k,n=node.children[k];
 if(q){if(n.type==='file'&&p.toLowerCase().indexOf(q)<0)return;if(n.type==='dir'&&!dirOk(p))return;}
@@ -1740,7 +1807,7 @@ row.dataset.p=p;
 row.innerHTML=(S.bulk?'<input type="checkbox" class="cb"'+(S.sel[p]?' checked':'')+'>':'')+
 '<button type="button" class="tree-open">'+
 (n.type==='dir'?I_CH:'<span class="tw"></span>')+'<span style="color:'+langOf(p).c+';display:flex">'+(n.type==='dir'?I_DIR:I_FILE)+'</span>'+
-'<span class="lb">'+esc(k)+'</span>'+(n.type==='file'?'<span class="sz">'+fbytes((n.content||'').length)+'</span>':'')+
+'<span class="lb">'+esc(k)+'</span>'+(n.type==='file'?'<span class="sz">'+fbytes(fileSize(n))+'</span>':'')+
 '</button><button type="button" class="tree-details" title="Действия">⋯</button>';
 var checkbox=row.querySelector('.cb');
 if(checkbox){
@@ -1879,13 +1946,14 @@ var a=p.split('/');a.pop();a.push(v);var j=a.join('/');if(j!==p&&FS.get(j))retur
 var a=p.split('/');a.pop();a.push(v);var j=a.join('/');try{await nativeMutate('workspace_rename_entry',{from:p,to:j});}catch(err){toast('Не удалось переименовать на диске: '+String(err),'err');return;}FS.snap();var r=FS.rename(p,j);
 if(r===OK){remap(p,j);clog('rename '+p+' → '+j,'ok');snd('ok');after();}else{FS.undo();toast('Ошибка','err');}},'Переименовать');}
 function delNode(p){var n=FS.get(p);if(!n)return;
-confirm2('Удалить '+p+'?',(n.type==='dir'?'Папка и всё содержимое.':'Файл.')+' Можно откатить.','Удалить',async function(){
+confirm2('Удалить '+p+'?',(n.type==='dir'?'Папка и всё содержимое.':'Файл.')+(nativeWorkspaceRoot?' Удаление с диска нельзя отменить в ExCodes.':' Можно откатить.'),'Удалить',async function(){
 try{await nativeMutate('workspace_delete_entry',{path:p});}catch(err){toast('Не удалось удалить на диске: '+String(err),'err');return;}FS.snap();var r=FS.rm(p);if(r!==OK){FS.undo();toast('Ошибка','err');return;}
 S.tabs=S.tabs.filter(function(t){return t!==p&&t.indexOf(p+'/')!==0;});
 if(S.active===p||(S.active||'').indexOf(p+'/')===0)S.active=S.tabs[S.tabs.length-1]||null;
 delete S.sel[p];clog('delete_node '+p,'warn');snd('err');after();logAct('edit','Удалено: '+p,'warn');
 if(nativeWorkspaceRoot){toast('Удалено с диска: '+p,'warn');}else{toast('Удалено: '+p,'warn',{label:'Отменить',fn:function(){FS.undo();after();snd('ok');toast('Восстановлено','ok');}});}},true);}
-function fileDrawer(p){var n=FS.get(p);if(!n)return;var L=langOf(p);
+async function fileDrawer(p){var n=FS.get(p);if(!n)return;
+if(pendingFile(p)&&(!await loadContents([p])||FS.get(p)!==n))return;var L=langOf(p);
 $('#scrim').hidden=false;var d=$('#drawer');d.hidden=false;
 d.innerHTML='<h3>'+esc(p.split('/').pop())+'</h3><div class="ds">'+esc(p)+'</div><div class="dm">'+
 '<div class="m"><span>Язык</span><b>'+esc(L.n)+'</b></div><div class="m"><span>Размер</span><b>'+fbytes((n.content||'').length)+'</b></div>'+
@@ -1961,15 +2029,28 @@ $('#conBody').hidden=t!=='console';$('#probBody').hidden=t!=='problems';$('#pv')
 if(t==='preview')refreshPreview();}
 function resolve(base,rel2){if(/^https?:/.test(rel2))return null;var parts=(base?base.split('/'):[]).concat(rel2.split('/')),o=[];
 parts.forEach(function(p){if(!p||p==='.')return;if(p==='..')o.pop();else o.push(p);});return o.join('/');}
-function previewDoc(){var files=FS.files();
-var html=files.filter(function(f){return /(^|\/)index\.html$/.test(f);})[0]||files.filter(function(f){return /\.html?$/.test(f);})[0];
+function previewPath(){var files=FS.files();
+return files.filter(function(f){return /(^|\/)index\.html$/.test(f);})[0]||files.filter(function(f){return /\.html?$/.test(f);})[0];
+}
+function previewDoc(){var html=previewPath();
 if(!html)return null;var dir=html.indexOf('/')>=0?html.slice(0,html.lastIndexOf('/')):'',doc=FS.read(html);
   doc=doc.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi,function(m,h){var p=resolve(dir,h),n=p&&FS.get(p);
   return n&&n.type==='file'?'<style>\n'+n.content+'\n</style>':m;});
   doc=doc.replace(/<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi,function(m,s){var p=resolve(dir,s),n=p&&FS.get(p);
   return n&&n.type==='file'?'<script>\n'+n.content.replace(new RegExp('</scr'+'ipt>','gi'),'<'+'/script>')+'\n<'+'/script>':m;});
 return doc;}
-function refreshPreview(){var d=previewDoc(),f=$('#pvf');
+async function refreshPreview(){
+var html=previewPath();
+if(html&&pendingFile(html)&&!await loadContents([html]))return;
+if(html){
+  var dir=html.slice(0,Math.max(0,html.lastIndexOf('/'))),paths=[];
+  FS.read(html).replace(/<(?:link[^>]*href|script[^>]*src)=["']([^"']+)["']/gi,function(_,url){
+    var path=resolve(dir,url);
+    if(path&&pendingFile(path))paths.push(path);
+  });
+  if(paths.length&&!await loadContents(paths))return;
+}
+var d=previewDoc(),f=$('#pvf');
 if(!d){f.srcdoc='<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><style>body{font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;background:#f7f5fc;color:#6b6478;text-align:center;padding:20px}</style></head><body><div><h2 style="color:#17102b">Нет HTML-файла</h2><p>Создай index.html, чтобы увидеть живое превью.</p></div></body></html>';return;}
 f.srcdoc=d;}
 var PYTHON_ERROR_HINTS=new Map([
@@ -2003,8 +2084,7 @@ function logPythonError(stderr,sourcePath,projectPath,workspace){
           toast('Открой проект с этим файлом и повтори запуск','warn');
           return;
         }
-        openFile(projectPath);
-        gotoLine(number);
+        openFile(projectPath,number);
       });
     }else{
       clog(line,'err');
@@ -2057,13 +2137,30 @@ function searchAll(q,cs){if(!q)return[];var out=[],needle=cs?q:q.toLowerCase();
 FS.files().forEach(function(p){var lines=FS.read(p).split('\n'),hits=[];
 lines.forEach(function(l,i){var hay=cs?l:l.toLowerCase();if(hay.indexOf(needle)>=0)hits.push({line:i+1,text:l});});
 if(hits.length)out.push({path:p,hits:hits.slice(0,14),total:hits.length});});return out;}
+var findJob=null;
 function renderFind(){
+var waiting=FS.files().some(function(p){return pendingFile(p)&&!FS.get(p).readError;});
+if(waiting&&(!findJob||findJob.root!==FS.root)){
+  var job=findJob={root:FS.root};
+  loadContents(FS.files(),true).then(function(ok){
+    if(findJob!==job)return;
+    findJob=null;
+    if(S.view!=='find'||FS.root!==job.root)return;
+    if(!ok){$('#findBody').textContent='Поиск прерван. Открой поиск ещё раз.';return;}
+    var field=$('#findQ'),focused=document.activeElement===field,pos=field.selectionStart;
+    computeProblems();renderFind();
+    if(focused){$('#findQ').focus();$('#findQ').setSelectionRange(pos,pos);}
+  });
+}
 var h='<div class="hero"><h2>Поиск по проекту</h2><p>Полнотекстовый поиск по содержимому всех файлов. Клик по строке открывает файл на нужной строке.</p>'+
 '<div class="qbar"><input class="inp" id="findQ" placeholder="Что ищем…" value="'+esc(S.find.q)+'" style="max-width:340px">'+
 '<label class="sw"><input type="checkbox" id="findCs"'+(S.find.cs?' checked':'')+'><span class="tr"></span>регистр</label>'+
 '<button class="tb" id="findRep">Заменить во всех</button></div></div>';
-var res=searchAll(S.find.q,S.find.cs);
-if(!S.find.q)h+='<div class="panel"><div class="empty">Введи запрос — например <b class="mono">fib</b> или <b class="mono">console</b>.</div></div>';
+var res=waiting?[]:searchAll(S.find.q,S.find.cs);
+var unread=FS.files().filter(pendingFile).length;
+if(!waiting&&unread)h+='<p role="status">Не удалось прочитать файлов: '+unread+'. Поиск выполнен по доступным файлам.</p>';
+if(waiting)h+='<div class="panel" role="status">Загрузка файлов для поиска…</div>';
+else if(!S.find.q)h+='<div class="panel"><div class="empty">Введи запрос — например <b class="mono">fib</b> или <b class="mono">console</b>.</div></div>';
 else if(!res.length)h+='<div class="panel"><div class="empty">Совпадений нет.</div></div>';
 else{h+='<div class="panel"><h3>Найдено '+res.reduce(function(a,r){return a+r.total;},0)+' в '+res.length+' файлах</h3>';
 res.forEach(function(r){h+='<div style="margin-bottom:10px"><div class="mono" style="font-size:12px;font-weight:700;margin-bottom:5px;color:var(--pd)">'+esc(r.path)+' <span style="color:var(--mu)">· '+r.total+'</span></div>';
@@ -2073,8 +2170,9 @@ h+='</div>';});h+='</div>';}
 $('#findBody').innerHTML=h;
 $('#findQ').oninput=function(e){S.find.q=e.target.value;renderFind();var i=$('#findQ');i.focus();i.setSelectionRange(i.value.length,i.value.length);};
 $('#findCs').onchange=function(e){S.find.cs=e.target.checked;renderFind();};
+$('#findRep').disabled=waiting;
 $('#findRep').onclick=replaceAll;
-$$('#findBody .pr[data-p]').forEach(function(el){el.onclick=function(){openFile(el.dataset.p);gotoLine(+el.dataset.l);};});}
+$$('#findBody .pr[data-p]').forEach(function(el){el.onclick=function(){openFile(el.dataset.p,+el.dataset.l);};});}
 function replaceAll(){var q=S.find.q;if(!q){toast('Введи текст для поиска','warn');return;}
 var res=searchAll(q,S.find.cs);if(!res.length){toast('Нечего заменять','warn');return;}
 modal('<h3>Заменить во всех файлах</h3><p class="ms">Найдено '+res.reduce(function(a,r){return a+r.total;},0)+' совпадений. Откатывается через undo.</p><input type="text" id="rto" value="'+esc(q)+'"><div class="mf"><button class="mb" id="mc">Отмена</button><button class="mb ok" id="mo">Заменить</button></div>',function(){
@@ -2122,7 +2220,7 @@ var ls=String(a.content||'').split('\\n');
 return ls.slice(0,44).map(function(l){return '<span class="dl a">+ '+esc(l)+'</span>';}).join('')+(ls.length>44?'<span class="dl c">… ещё '+(ls.length-44)+'</span>':'');}
 function ctxFiles(){var f=FS.files();if(S.cfg.scope==='active')return S.active?[S.active]:[];
 if(S.cfg.scope==='open')return S.tabs.slice();return f;}
-function buildCtx(){var cf=ctxFiles(),s='PROJECT TREE:\\n'+FS.files().join('\\n')+'\\n';
+function buildCtx(){var cf=ctxFiles().filter(function(p){return !pendingFile(p);}),s='PROJECT TREE:\\n'+FS.files().join('\\n')+'\\n';
 cf.forEach(function(p){s+='\\n--- FILE '+p+' ---\\n'+FS.read(p).slice(0,2200)+'\\n';});
 if(S.cfg.ctxSand){s+='\\n--- SANDBOX LOG ---\\n'+S.con.slice(-14).map(function(l){return '['+l.k+'] '+l.m;}).join('\\n');
 s+='\\n--- PROBLEMS ---\\n'+S.probs.slice(0,8).map(function(p){return p.level+' '+p.path+':'+p.line+' '+p.msg;}).join('\\n');}
@@ -2130,7 +2228,7 @@ return s;}
 function sysPrompt(){return 'You are ExCodes Agent inside a local IDE. Reply ONLY with JSON, no fences: {"reply": string (short, Russian), "actions": array}. '+
 'Allowed: create_folder{path}, create_file{path,content}, rewrite_file{path,content}, delete_node{path}, rename_node{path,newPath}. '+
 'Relative paths with /, never "..". Minimal correct runnable code.\\n'+buildCtx();}
-function updateCtx(){var cf=ctxFiles(),lines=0;cf.forEach(function(p){lines+=gutterLines(FS.read(p));});
+function updateCtx(){var cf=ctxFiles().filter(function(p){return !pendingFile(p);}),lines=0;cf.forEach(function(p){lines+=gutterLines(FS.read(p));});
 var sn=S.cfg.ctxSand?Math.min(14,S.con.length):0,pn=S.cfg.ctxSand?Math.min(8,S.probs.length):0;
 $('#ctxSum').textContent='агент видит: '+cf.length+' файлов · '+lines+' строк · '+sn+' лог · '+pn+' проблем';
 $('#ctxl').innerHTML=cf.slice(0,12).map(function(p){return '<div><b>'+esc(p)+'</b><span>'+fbytes(FS.read(p).length)+'</span></div>';}).join('')+
@@ -2310,7 +2408,9 @@ async function sendOllamaWebQuery(question,settings){
   if(S.session===session){renderChat();saveSoon();}
  }
 }
-function send(text){text=(text||'').trim();if(!text||S.busy)return;
+async function send(text){text=(text||'').trim();if(!text||S.busy)return;
+var scope=ctxFiles();
+if(scope.some(pendingFile)&&(!await loadContents(scope,true)||S.busy))return;
 S.chat.push({role:'user',text:text});S.busy=true;$('#send').disabled=true;renderChat();
 var use=S.ollama.ok&&!S.cfg.demo&&S.cfg.model;
 var am={role:'agent',text:'',streaming:true};S.chat.push(am);renderChat();clog('agent: '+text.slice(0,70),'ai');
@@ -2554,7 +2654,8 @@ var ws=starterWs(lang,name),st=wsStats(ws);
 var p={id:uid(),name:name,lang:lang,files:st.files,size:st.size,created:Date.now(),updated:Date.now(),enc:false,plain:ws};
 var fin=function(){S.projects.unshift(p);save();mC();renderVault();snd('ok');toast('Проект создан','ok');logAct('vault','Создан проект '+name,'ok');};
 if(S.KEY)encObj(S.KEY,ws).then(function(box){p.box=box;p.plain=null;p.enc=true;fin();});else fin();};});}
-function saveCurrent(){
+async function saveCurrent(){
+if(FS.files().some(pendingFile)&&!await loadContents(FS.files()))return;
 if(!FS.files().length){toast('Workspace пуст','warn');return;}
 var ws=currentWs(),st=wsStats(ws);
 modal('<h3>Сохранить workspace в Vault</h3><p class="ms">Текущие файлы редактора станут проектом хранилища.</p>'+
@@ -2629,10 +2730,15 @@ return[
 {ok:files.indexOf('README.md')>=0,t:'Есть README.md',s:'Описание репозитория'},
 {ok:files.indexOf('LICENSE')>=0,t:'Есть LICENSE',s:'Без лицензии код нельзя переиспользовать'},
 {ok:files.indexOf('.gitignore')>=0,t:'Есть .gitignore',s:'Артефакты не попадут в репозиторий'},
-{ok:errs===0,t:'Нет ошибок анализа',s:errs?('Ошибок: '+errs):'Все файлы чистые'},
+{ok:!files.some(pendingFile)&&errs===0,t:'Анализ файлов',s:files.some(pendingFile)?'Есть непрочитанные файлы':errs?('Ошибок: '+errs):'Все файлы чистые'},
 {ok:FS.bytes()<8*1048576,t:'Размер подходит для Pages',s:fbytes(FS.bytes())+' · рекомендуемый лимит 8 МБ'},
 {ok:true,t:'Хостинг бесплатный',s:'GitHub Pages: публичный репозиторий, 0 ₽/месяц'}];}
-function renderPub(){var pf=preflight(),ready=pf.every(function(x){return x.ok;});
+async function renderPub(){
+if(FS.files().some(pendingFile)){
+  if(!await loadContents(FS.files(),true)||S.view!=='pub')return;
+  computeProblems();
+}
+var pf=preflight(),ready=pf.every(function(x){return x.ok;});
 var h='<div class="hero"><h2>Публикация · бесплатно</h2><p>GitHub Pages отдаёт статические сайты даром. Один HTML-файл — идеальный кандидат: ни сборки, ни сервера, ни оплаты.</p>'+
 '<div class="qbar"><span class="pill'+(ready?' ok':'')+'"><span class="led"></span>'+(ready?'готово к публикации':'нужно доделать')+'</span>'+
 '<button class="tb p big" id="pZip">Скачать ZIP проекта</button><button class="tb big" id="pSelf">Скачать этот сайт одним файлом</button>'+
@@ -2671,7 +2777,8 @@ var r=applyActions(FS,acts);
 if(r.ok){r.applied.forEach(function(x){clog(x,'ai');});after();renderPub();snd('ok');logAct('edit','Добавлены файлы репозитория','info');
 toast('Добавлено: '+acts.length,'ok',{label:'Отменить',fn:function(){FS.undo();after();renderPub();toast('Откачено','ok');}});}
 else{snd('err');toast(r.err,'err');}}
-function exportZip(list){var files=list&&list.length?list:FS.files();
+async function exportZip(list){var files=list&&list.length?list:FS.files();
+if(files.some(pendingFile)&&!await loadContents(files))return;
 if(!files.length){toast('Нечего экспортировать','warn');return;}
 dl(makeZip(files.map(function(p){return{path:p,content:FS.read(p)};})),'excodes-project.zip');
 clog('export zip: '+files.length,'ok');snd('ok');toast('ZIP скачан: '+files.length+' файлов','ok');logAct('export','ZIP: '+files.length+' файлов','info');}
@@ -2775,7 +2882,7 @@ if($('#vIde').dataset.focus==='on')setEditorFocus(false);
 if(innerWidth<=1040){$('#agent').hidden=!$('#agent').hidden;$('#side').hidden=true;}else $('#prompt').focus();snd('click');};
 $('#railHelp').onclick=helpModal;
 renderChat();}
-function go(v){S.view=v;snd('click');renderRail();switchView();
+function go(v){++openRequest;S.view=v;snd('click');renderRail();switchView();
 if(v==='home')renderHome();if(v==='qa')renderQA();if(v==='vault')renderVault();if(v==='pub')renderPub();if(v==='find')renderFind();
 if(v==='ide'&&innerWidth<=1040)$('#side').hidden=false;}
 function switchView(){
