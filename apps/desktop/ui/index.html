@@ -645,6 +645,58 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 
 </style>
 <link rel="stylesheet" href="desktop.css">
+<style>
+/* Editor workspace */
+#center{min-width:0;container-type:inline-size}
+#fileInfo,#terminalHeader,#terminalForm{display:flex;align-items:center;gap:10px;padding:6px 12px}
+#fileInfo{background:var(--code);border-bottom:1px solid var(--bd);font:11px 'JBM',monospace;color:var(--mu)}
+#filePath,#terminalPath{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;unicode-bidi:plaintext}
+#fileState{font:500 11px system-ui;white-space:nowrap}
+#fileState:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;background:var(--ok,#25b98b)}
+#fileState.pending:before{background:var(--am)}
+#fileHistory,#terminalClear{border:0;background:var(--ps);color:var(--pd);border-radius:6px;padding:4px 9px;font-size:11px;font-weight:650;white-space:nowrap}
+#fileHistory:disabled{opacity:.45}
+#versionView,#terminalOutput{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 'JBM',monospace;background:var(--code);color:var(--ct);overflow:auto;tab-size:4}
+#versionView{border:1px solid var(--bd);border-radius:10px;padding:12px;max-height:38vh;margin:12px 0}
+#versionList{width:100%}
+#codeHints{position:absolute;z-index:4;min-width:min(190px,90%);max-width:95%;max-height:90%;overflow:auto;border:1px solid var(--pb);background:var(--sf);padding:4px;box-shadow:0 8px 30px #0002;border-radius:10px;color:var(--tx);font:12px/1.6 'JBM',monospace}
+#codeHints div{padding:3px 9px;cursor:pointer;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#codeHints [aria-selected=true]{background:var(--ps);color:var(--pd)}
+#codeHints [aria-selected=true]:after{content:'Tab';float:right;margin-left:12px;opacity:.72;font-size:10px}
+#sand .sh{padding:5px 9px;gap:4px;border-bottom:1px solid var(--bd)}
+#sand .sh>.pt{display:none}
+#sand .stabs{min-width:0;overflow:auto;gap:2px}
+#sand .stb{white-space:nowrap;padding:5px 9px}
+#sand .stb.on{box-shadow:inset 0 -2px var(--pr);border-radius:5px 5px 0 0}
+#terminalBody:not([hidden]){display:flex;flex-direction:column;padding:0}
+#sand.col #terminalBody{display:none}
+#terminalHeader{padding:3px 12px;color:var(--mu);font-size:10px}
+#terminalOutput{flex:1;min-height:0;margin:0;padding:5px 12px}
+#terminalForm{border-top:1px solid var(--bd);background:var(--sf);padding-block:4px}
+#terminalForm label{color:var(--pd);font-weight:800}
+#terminalInput{min-width:0;flex:1;font:inherit;background:none;color:var(--tx);border:0;outline:0}
+#terminalForm:focus-within{border-color:var(--pr)}
+#terminalRun{height:27px}
+#terminalBody:has(#terminalInput:disabled) #terminalRun{opacity:.5}
+#edempty kbd{border:1px solid var(--bd);border-radius:4px;padding:2px 5px;background:var(--sf)}
+@container (max-width:550px){#sand .sh{gap:2px;padding-inline:4px}#sand .stb{font-size:10px;padding:4px}#sand .stb .c,#fileState{display:none}#sand .sh .mi{width:24px}}
+@media(max-width:1380px){
+ #top{gap:6px;padding:0 10px;overflow-x:auto;scrollbar-width:thin}
+ #top .tb{padding-inline:9px;flex-shrink:0;white-space:nowrap}
+ #top .tb.i{padding:0;width:31px}
+ #top .logo img{width:142px;height:36px}
+ #top .ver{display:none}
+ #userPill{max-width:120px;flex-shrink:0}
+ #userTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:1130px){
+ #top{gap:4px;padding-inline:7px}
+ #top .tb{font-size:11px;padding-inline:7px}
+ #top .logo img{width:114px;height:30px}
+ #top #pubBtn .lbl,#top #userTxt{display:none}
+ #top #userPill{padding:8px}
+}
+</style>
 </head>
 <body>
 <div id="fx"><i></i><i></i><i></i><i></i><div class="gd"></div><div class="gr"></div></div>
@@ -652,7 +704,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <button class="logo" id="logoBtn" title="Обзор">
 <img src="excodes-brand.svg" alt="ExCodes" width="184" height="46">
 </button>
-<span class="ver">v1.0.0-beta.2</span>
+<span class="ver">v1.0.0-beta.3</span>
 <div class="sp"></div>
 <button class="tb p" id="aiHubBtn" title="ExCodes AI Hub"><span class="lbl">AI Hub</span></button>
 <button class="tb" id="runtimeBtn" title="Менеджер языков"><span class="lbl">Языки</span></button>
@@ -721,12 +773,16 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <span>Фокус</span>
 </button>
 </div>
+<div id="fileInfo" hidden>
+  <span id="filePath"></span><span id="fileState"></span>
+  <button type="button" id="fileHistory" title="Просмотреть и восстановить локальные версии">История</button>
+</div>
 <div id="edwrap">
 <div id="edempty"><div>
 <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3"><polygon points="32,6 57,24 47.5,53 16.5,53 7,24" stroke-linejoin="round"/><path d="M25 26l-6 6 6 6M39 26l6 6-6 6"/></svg>
-<h3 id="editorEmptyTitle">Открой файл слева</h3><p>Или нажми «Запуск» для выполнения кода, «Тесты» для проверки перед публикацией.</p>
+<h3 id="editorEmptyTitle">Открой файл слева</h3><p><kbd>Ctrl</kbd> + <kbd>Space</kbd> — подсказки по коду<br><kbd>Ctrl</kbd> + <kbd>`</kbd> — терминал</p>
 </div></div>
-<div id="edbox" hidden><div id="gut">1</div><div id="edsc"><pre id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Редактор кода"></textarea></div></div>
+<div id="edbox" hidden><div id="gut">1</div><div id="edsc"><pre id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Редактор кода" aria-autocomplete="list" aria-controls="codeHints"></textarea><div id="codeHints" role="listbox" aria-label="Подсказки по коду" hidden></div></div></div>
 </div>
 <div id="handle" title="Высота Sandbox"></div>
 <div id="sand">
@@ -734,6 +790,7 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <span class="pt" style="margin-right:4px">Среда выполнения</span>
 <div class="stabs">
 <button class="stb on" data-sb="console">Консоль<span class="c" id="cCon">0</span></button>
+<button class="stb" data-sb="terminal">Терминал</button>
 <button class="stb" data-sb="preview">Превью</button>
 <button class="stb" data-sb="problems">Проблемы<span class="c" id="cProb">0</span></button>
 </div>
@@ -743,6 +800,14 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <button class="mi" id="sandCol" title="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
 </div>
 <div class="sb" id="conBody"></div>
+<div class="sb" id="terminalBody" hidden>
+  <div id="terminalHeader"><span id="terminalPath"></span><button id="terminalClear" type="button">Очистить</button></div>
+  <pre id="terminalOutput" role="log" aria-label="Вывод команд" tabindex="0"></pre>
+  <form id="terminalForm"><label for="terminalInput">›</label>
+    <input id="terminalInput" aria-label="Команда терминала" autocomplete="off" spellcheck="false" maxlength="1024">
+    <button class="tb" type="submit" id="terminalRun">Выполнить</button>
+  </form>
+</div>
 <div id="pv"><iframe id="pvf" title="Превью" sandbox="allow-scripts allow-modals"></iframe></div>
 <div class="sb" id="probBody" hidden></div>
 </div>
@@ -800,6 +865,12 @@ h1 em{background:linear-gradient(100deg,#8055d8 5%,#8d62e8 52%,#079bb5 100%);-we
 <div class="dk"><div class="dl2"><label for="dTab">Таб</label></div><select id="dTab"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select></div>
 <div class="dk"><div class="dl2"><label for="dDens">Плотность</label></div><select id="dDens"><option value="cozy">Простор</option><option value="compact">Компакт</option></select></div>
 <div class="dk"><div class="dl2"><label for="dTo">Таймаут</label><span class="dv" id="dToV">3000</span></div><input type="number" id="dTo" min="500" max="15000" step="500" value="3000"></div></div></fieldset>
+  <fieldset><legend>Помощь при редактировании</legend>
+    <label class="sw"><input type="checkbox" id="dSuggest" checked><span class="tr"></span>Подсказки по коду · Ctrl + Space</label>
+    <label class="sw"><input type="checkbox" id="dHistory" checked><span class="tr"></span>Локальные версии и черновики</label>
+    <p class="cs">Для файлов с диска хранятся до 10 версий и аварийная копия без шифрования на этом устройстве. Лимит — 256 000 символов на файл. Для виртуальных проектов история доступна до закрытия проекта.</p>
+    <button type="button" class="mb" id="clearHistory">Очистить локальные копии</button>
+  </fieldset>
   <fieldset><legend>Производительность</legend>
     <label class="sw"><input type="checkbox" id="dLite"><span class="tr"></span>Лёгкий режим</label>
     <p class="cs">Сворачивает панель агента. Отключает эффекты, звук, автозапуск и фоновые подключения к Ollama.</p>
@@ -1524,6 +1595,8 @@ $('#themeBtn').innerHTML=c.theme==='dark'?'<svg viewBox="0 0 24 24" fill="none" 
 $('#dHueV').textContent=c.hue+'°';$('#dGlowV').textContent=c.glow+'%';$('#dFsV').textContent=c.fs+'px';$('#dToV').textContent=c.timeout;
 $('#dHue').value=c.hue;$('#dGlow').value=c.glow;$('#dFs').value=c.fs;$('#dTab').value=String(c.tab);$('#dDens').value=c.dens;$('#dTo').value=c.timeout;
 $('#dLite').checked=c.lite;
+$('#dHistory').checked=c.history!==false;
+$('#dSuggest').checked=c.suggest!==false;
  $('#dWrap').checked=c.wrap;$('#dHl').checked=c.hl;$('#dMotion').checked=c.motion;$('#dSound').checked=c.sound;$('#dAutoRun').checked=c.autorun;
 $$('#dTheme button').forEach(function(b){b.classList.toggle('on',b.dataset.v===c.theme);});
 $('#burl').value=c.base;$('#temp').value=c.temp;$('#tv').textContent=Number(c.temp).toFixed(2);$('#tok').value=c.tokens;
@@ -1594,6 +1667,7 @@ async function changeWorkspace(action){
   if(workspaceChanging)throw new Error('Дождись завершения операции с папкой');
   rememberWorkspace();
   workspaceChanging=true;
+  hideHints();
   ++workspaceRevision;
   var wasReadOnly=codeEl.readOnly;
   codeEl.readOnly=true;
@@ -1603,12 +1677,14 @@ async function changeWorkspace(action){
   }finally{
     codeEl.readOnly=wasReadOnly;
     workspaceChanging=false;
+    updateFileInfo();updateTerminal();
   }
 }
 async function closeNativeWorkspace(){
   if(!nativeWorkspaceRoot)return;
   await nativeInvoke('workspace_close');
   nativeWorkspaceRoot=null;
+  resetTerminal();
 }
 async function openNativeWorkspace(path){
   await changeWorkspace(async function(){
@@ -1641,18 +1717,29 @@ async function openNativeWorkspace(path){
       throw error;
     }
     var previous=recentWorkspace&&recentWorkspace.root===root?recentWorkspace:null;
-    var previousTabs=previous&&Array.isArray(previous.tabs)?previous.tabs:[];
+    var previousTabs=previous&&Array.isArray(previous.tabs)?previous.tabs.slice():[];
+    if(S.cfg.history!==false){
+      try{
+        Object.keys(localStorage).forEach(function(key){
+          if(!key.startsWith(draftPrefix))return;
+          var pair=JSON.parse(key.slice(draftPrefix.length));
+          if(pair[0]===root&&historyAllowed(pair[1])&&files.get(pair[1])&&!previousTabs.includes(pair[1]))previousTabs.push(pair[1]);
+        });
+      }catch(e){localWarning();}
+    }
     for(let path of previousTabs){
       if(typeof path!=='string'||!files.get(path))continue;
       try{await readIndexedFile(files,path);}
       catch(error){clog('Не удалось восстановить вкладку '+path+': '+error,'warn');}
     }
-    FS=files;nativeWorkspaceRoot=root;S.dirty={};S.open=expanded;S.sel={};
+    FS=files;nativeWorkspaceRoot=root;resetTerminal();S.dirty={};S.open=expanded;S.sel={};
     S.tabs=previousTabs.filter(function(path){
       var node=typeof path==='string'&&files.get(path);
       return node&&node.type==='file'&&node.deferredSize==null;
     });
     S.active=previous&&S.tabs.includes(previous.active)?previous.active:(S.tabs[0]||null);
+    var recovery=S.tabs.find(function(p){return !!draftFor(p);});
+    if(recovery)S.active=recovery;
     go('ide');after();
     if(previous&&S.active&&S.active===previous.active){
       var cursor=Number.isInteger(previous.cursor)?clamp(previous.cursor,0,codeEl.value.length):0;
@@ -1698,9 +1785,10 @@ function writeNativeSave(path,entry){
     if(entry.content===content){
       clearTimeout(entry.timer);
       nativeSaves.delete(path);
+      try{localStorage.removeItem(draftKey(path));}catch(e){localWarning();}
       delete S.dirty[path];
       renderTabs();
-      toast('Сохранено на диске: '+path,'ok');
+      updateFileInfo();
     }
     return true;
   }).catch(function(error){
@@ -1738,7 +1826,7 @@ b.innerHTML=(S.dirty[p]?'<span class="dr"></span>':'')+'<span>'+esc(p.split('/')
 b.onclick=function(e){if(e.target.closest('.x'))closeTab(p);else openFile(p);};t.appendChild(b);});}
 function closeTab(p){++openRequest;S.tabs=S.tabs.filter(function(x){return x!==p;});if(!nativeWorkspaceRoot)delete S.dirty[p];
 if(S.active===p)S.active=S.tabs[S.tabs.length-1]||null;renderTabs();renderEditor();saveSoon();}
-function renderEditor(){var has=!!S.active&&!!FS.get(S.active);
+function renderEditor(){hideHints();updateFileInfo();var has=!!S.active&&!!FS.get(S.active);
 $('#edempty').hidden=has;$('#edbox').hidden=!has;if(!has)return;
 codeEl.value=FS.read(S.active);paint();}
 function paint(){var v=codeEl.value;
@@ -1753,8 +1841,11 @@ function rememberAfterCursorChange(){
 }
 codeEl.addEventListener('scroll',function(){syncScroll();rememberAfterCursorChange();});
 window.addEventListener('pagehide',rememberWorkspace);
-codeEl.addEventListener('input',function(){if(codeEl.readOnly||!S.active)return;FS.rewrite(S.active,codeEl.value);S.dirty[S.active]=true;
-paint();renderTabs();updateStatus();saveSoon();scheduleNativeSave(S.active,codeEl.value);clearTimeout(probT);probT=setTimeout(computeProblems,600);});
+codeEl.addEventListener('input',function(){if(codeEl.readOnly||!S.active)return;
+snapshot(S.active,FS.read(S.active),false);
+keepDraft(S.active,codeEl.value);
+FS.rewrite(S.active,codeEl.value);S.dirty[S.active]=true;
+paint();renderTabs();updateStatus();saveSoon();scheduleNativeSave(S.active,codeEl.value);updateFileInfo();clearTimeout(probT);probT=setTimeout(computeProblems,600);});
 function updateEditorCursor(){updatePos();rememberAfterCursorChange();}
 codeEl.addEventListener('keyup',updateEditorCursor);codeEl.addEventListener('click',updateEditorCursor);
 codeEl.addEventListener('keydown',function(e){if(e.key==='Tab'&&!codeEl.readOnly){e.preventDefault();
@@ -2026,6 +2117,10 @@ function after(){renderTree();renderTabs();renderEditor();computeProblems();upda
 var worker=null;
 function setSb(t){S.sbTab=t;$$('.stb').forEach(function(b){b.classList.toggle('on',b.dataset.sb===t);});
 $('#conBody').hidden=t!=='console';$('#probBody').hidden=t!=='problems';$('#pv').classList.toggle('on',t==='preview');
+$('#terminalBody').hidden=t!=='terminal';
+$('#conClear').hidden=t==='terminal';
+$('#pvRefresh').hidden=t==='terminal';
+if(t==='terminal'){$('#sand').classList.remove('col');updateTerminal();terminalInput.focus();}
 if(t==='preview')refreshPreview();}
 function resolve(base,rel2){if(/^https?:/.test(rel2))return null;var parts=(base?base.split('/'):[]).concat(rel2.split('/')),o=[];
 parts.forEach(function(p){if(!p||p==='.')return;if(p==='..')o.pop();else o.push(p);});return o.join('/');}
@@ -3028,7 +3123,7 @@ S.view='home';renderRail();switchView();renderHome();updateStatus();updateCtx();
 if(!S.chat.length){S.chat=[{role:'agent',text:'Привет! Я агент ExCodes. Вижу дерево проекта, файлы, ошибки и лог Sandbox. Скажи «исправь», «тесты», «readme», «объясни» или «запусти». Перед публикацией прогони QA Lab.'}];renderChat();}
 connect(true);setRecon();
 toast('Добро пожаловать, '+((S.profile&&S.profile.name)||'разработчик'),'ok');}
-function lock(keepProfile){S.session=null;S.KEY=null;ollamaWebKey='';save();
+function lock(keepProfile){resetTerminal();hideHints();S.session=null;S.KEY=null;ollamaWebKey='';save();
 $('#app').hidden=true;$('#gate').hidden=false;$('#lockBtn').hidden=true;
 D=null;tab='phrase';setTab(tab);updateStatus();
 if(!keepProfile){snd('err');toast('Vault заблокирован','warn');logAct('auth','Выход / блокировка','warn');}}
@@ -3146,6 +3241,10 @@ h.addEventListener('pointerup',function(){if(drag){drag=false;saveSoon();}});
 h.addEventListener('pointercancel',function(){drag=false;});})();
 document.addEventListener('keydown',function(e){var mod=e.ctrlKey||e.metaKey;
 if(!S.session||$('#interfaceSettings').open)return;
+if(mod&&e.code==='Backquote'&&S.view==='ide'&&$('#modal').hidden){
+  e.preventDefault();setSb(S.sbTab==='terminal'?'console':'terminal');return;
+}
+if(e.target===terminalInput)return;
 if(mod&&e.shiftKey&&!e.altKey&&e.code==='KeyF'&&S.view==='ide'&&$('#modal').hidden&&$('#drawer').hidden){
 e.preventDefault();
 if(!e.repeat)toggleEditorFocus();
@@ -3158,7 +3257,7 @@ save();
 if(nativeWorkspaceRoot){
   flushNativeSaves().then(function(){if(S.cfg.autorun&&!S.cfg.lite)runCurrent();}).catch(function(error){clog(String(error),'err');});
 }else{
-  S.dirty={};renderTabs();snd('ok');toast('Снапшот сохранён','ok');clog('save snapshot','ok');
+  S.dirty={};renderTabs();updateFileInfo();snd('ok');toast('Снапшот сохранён','ok');clog('save snapshot','ok');
   if(S.cfg.autorun&&!S.cfg.lite)runCurrent();
 }
 }
@@ -3166,8 +3265,230 @@ if(mod&&e.key==='Enter'&&document.activeElement!==$('#prompt')){e.preventDefault
 if(mod&&e.key.toLowerCase()==='t'){e.preventDefault();go('qa');runTests();}
 if(mod&&e.key.toLowerCase()==='p'){e.preventDefault();quickOpen();}
 if(mod&&e.key.toLowerCase()==='z'&&document.activeElement!==codeEl){e.preventDefault();$('#undoBtn').click();}});
-addEventListener('resize',function(){if(innerWidth>1040&&S.session){$('#side').hidden=false;$('#agent').hidden=false;}syncScroll();});
+var narrowEditor=matchMedia('(max-width:1040px)');
+narrowEditor.addEventListener('change',function(event){
+  $('#sideClose').style.display=$('#agentClose').style.display=event.matches?'grid':'';
+  $('#side').hidden=event.matches;
+  $('#agent').hidden=event.matches;
+  if(event.matches&&S.cfg.lite)setLiteAgent(false);
+});
+addEventListener('resize',function(){hideHints();syncScroll();});
 /* ============ init ============ */
+// Local recovery for disk files. Virtual projects keep their history in memory.
+var historyKey='excodes.history.v1',draftPrefix='excodes.draft.v1:';
+var sessions=new WeakMap(),historyWarning=false;
+function historyAllowed(p){
+  return !!p&&S.cfg.history!==false&&!/(^|\/)(\.env[^/]*|\.npmrc|\.netrc|id_(rsa|ed25519)|[^/]+\.(pem|key|pfx|p12))$/i.test(p);
+}
+function draftKey(p){return draftPrefix+JSON.stringify([nativeWorkspaceRoot,p]);}
+function localWarning(){
+  if(historyWarning)return;
+  historyWarning=true;
+  toast('Не удалось сохранить локальную копию. Проверь размер файла и свободное место.','warn');
+}
+function readVersions(){
+  try{
+    var data=JSON.parse(localStorage.getItem(historyKey)||'[]');
+    return Array.isArray(data)?data:[];
+  }catch(e){return [];}
+}
+function versionsFor(p){
+  if(!historyAllowed(p))return [];
+  if(!nativeWorkspaceRoot)return sessions.get(FS.get(p))||[];
+  return readVersions().filter(function(v){return v.root===nativeWorkspaceRoot&&v.path===p;});
+}
+function snapshot(p,content,force){
+  if(!historyAllowed(p)||content.length>256000)return;
+  var node=FS.get(p),time=Date.now();
+  if(!node||(!force&&node===lastEdited&&time-lastSnapshot<30000))return;
+  lastEdited=node;lastSnapshot=time;
+  var rows=versionsFor(p);
+  if(rows.length&&rows[0].content===content)return;
+  var record={path:p,root:nativeWorkspaceRoot,content:content,time:time};
+  if(!nativeWorkspaceRoot){sessions.set(node,[record].concat(rows.slice(0,9)));return;}
+  var count=0,all=[record].concat(readVersions().filter(function(v){
+    return v.path!==p||v.root!==nativeWorkspaceRoot||++count<10;
+  })).slice(0,80);
+  var budget=900000;
+  all=all.filter(function(v){return (budget-=v.content.length+v.path.length+v.root.length+80)>=0;});
+  try{localStorage.setItem(historyKey,JSON.stringify(all));}catch(e){localWarning();}
+}
+var lastEdited=null,lastSnapshot=0;
+function keepDraft(p,content){
+  if(!nativeWorkspaceRoot||!historyAllowed(p))return;
+  try{
+    if(content.length>256000){localStorage.removeItem(draftKey(p));localWarning();return;}
+    if(!nativeSaves.has(p))rememberWorkspace();
+    localStorage.setItem(draftKey(p),JSON.stringify({content:content,time:Date.now()}));
+  }catch(e){localWarning();}
+}
+function draftFor(p){
+  if(!nativeWorkspaceRoot||!historyAllowed(p)||nativeSaves.has(p))return null;
+  try{
+    var d=JSON.parse(localStorage.getItem(draftKey(p))||'null');
+    if(!d||typeof d.content!=='string')return null;
+    if(d.content===FS.read(p)){localStorage.removeItem(draftKey(p));return null;}
+    return d;
+  }catch(e){return null;}
+}
+function updateFileInfo(){
+  var path=S.active,bar=$('#fileInfo'),draft=path&&draftFor(path);
+  bar.hidden=!path;
+  $('#filePath').textContent=path?path.split('/').join('  /  '):'';
+  $('#filePath').title=path||'';
+  $('#fileState').textContent=!path?'':draft?'Есть черновик':S.dirty[path]?'Изменён':nativeWorkspaceRoot?'На диске':'В памяти';
+  $('#fileState').classList.toggle('pending',!!draft||!!S.dirty[path]);
+  $('#fileHistory').disabled=!historyAllowed(path);
+  $('#fileHistory').title=historyAllowed(path)?'Просмотреть и восстановить локальные версии':'История выключена или файл исключён';
+  $('#fileHistory').textContent=draft?'Открыть черновик':'История';
+  if(!workspaceChanging)codeEl.readOnly=!!draft;
+}
+function showHistory(){
+  var path=S.active,tree=FS.root,node=FS.get(path),draft=draftFor(path),rows=versionsFor(path);
+  if(!path||!historyAllowed(path))return;
+  if(draft)rows=[draft].concat(rows);
+  if(!rows.length){toast('Версии появятся после правок. Лимит — 256 000 символов на файл.','info');return;}
+  modal('<h3>История файла</h3><p class="ms">'+esc(path)+'</p>'+
+    '<select id="versionList" aria-label="Версия">'+rows.map(function(v,i){
+      return '<option value="'+i+'">'+(v===draft?'Черновик · ':'')+esc(new Date(v.time).toLocaleString('ru-RU'))+' · '+v.content.length+' симв.</option>';
+    }).join('')+'</select><pre id="versionView" tabindex="0"></pre>'+
+    '<p class="cs">Восстановление заменит текст в редакторе.'+(nativeWorkspaceRoot?' Автосохранение запишет его на диск.':'')+'</p>'+
+    '<div class="mf"><button class="mb" id="mc">Закрыть</button>'+
+    (draft?'<button class="mb" id="dropDraft">Оставить файл с диска</button>':'')+
+    '<button class="mb ok" id="mo">Восстановить</button></div>',function(){
+      var select=$('#versionList');
+      select.onchange=function(){$('#versionView').textContent=rows[select.selectedIndex].content;};
+      select.onchange();$('#mc').onclick=mC;
+      function current(){return !workspaceChanging&&FS.root===tree&&path===S.active&&FS.get(path)===node;}
+      if(draft)$('#dropDraft').onclick=function(){
+        if(!current())return;
+        snapshot(path,draft.content,true);
+        localStorage.removeItem(draftKey(path));mC();updateFileInfo();
+      };
+      $('#mo').onclick=function(){
+        if(!current())return;
+        var selected=rows[select.selectedIndex];
+        if(draft&&selected!==draft)snapshot(path,draft.content,true);
+        snapshot(path,FS.read(path),true);
+        mC();codeEl.readOnly=false;codeEl.value=selected.content;
+        codeEl.dispatchEvent(new Event('input'));codeEl.focus();
+      };
+    });
+}
+function clearHistory(){
+  try{
+    localStorage.removeItem(historyKey);
+    Object.keys(localStorage).filter(function(k){return k.startsWith(draftPrefix);}).forEach(function(k){localStorage.removeItem(k);});
+    sessions=new WeakMap();lastEdited=null;historyWarning=false;updateFileInfo();
+    toast('Локальные копии очищены','ok');
+  }catch(e){localWarning();}
+}
+$('#fileHistory').onclick=showHistory;
+$('#clearHistory').onclick=function(){
+  if(window.confirm('Удалить локальную историю и аварийные черновики всех проектов?'))clearHistory();
+};
+$('#dHistory').onchange=function(){S.cfg.history=this.checked;updateFileInfo();saveSoon();};
+$('#dSuggest').onchange=function(){S.cfg.suggest=this.checked;hideHints();saveSoon();};
+
+// Suggestions stay local. Do not scan unopened files or send input to an agent.
+var hints=$('#codeHints'),hintIndex=0,hintStart=0;
+function hideHints(){
+  hints.hidden=true;hints.replaceChildren();codeEl.removeAttribute('aria-activedescendant');
+}
+function highlightHint(){
+  Array.from(hints.children).forEach(function(el,i){el.setAttribute('aria-selected',String(i===hintIndex));});
+  codeEl.setAttribute('aria-activedescendant','hint-'+hintIndex);
+}
+function insertHint(){
+  var choice=hints.children[hintIndex];
+  if(!choice||codeEl.readOnly)return;
+  codeEl.setRangeText(choice.dataset.word,hintStart,codeEl.selectionStart,'end');
+  hideHints();codeEl.dispatchEvent(new Event('input'));codeEl.focus();
+}
+function suggest(manual){
+  hideHints();
+  if(!S.active||codeEl.readOnly||S.cfg.suggest===false||codeEl.selectionStart!==codeEl.selectionEnd)return;
+  var end=codeEl.selectionStart,text=codeEl.value;
+  var token=(text.slice(Math.max(0,end-80),end).match(/[\p{L}\p{N}_$]+$/u)||[''])[0];
+  if(!manual&&token.length<2)return;
+  hintStart=end-token.length;
+  var lang=langOf(S.active),words=new Set(lang.kw||[]);
+  var extras={html:'div span main head body section button input class style href script',css:'background display color border margin padding width height position font-size',json:'true false null',markdown:'https',javascript:'console document window fetch Promise',python:'range len enumerate input',rust:'println String Vec Result Option'};
+  (extras[lang.id]||'').split(' ').forEach(function(w){if(w)words.add(w);});
+  var near=text.slice(Math.max(0,hintStart-24000),hintStart)+' '+text.slice(end,end+12000);
+  (near.match(/[\p{L}_$][\p{L}\p{N}_$]{1,60}/gu)||[]).forEach(function(w){words.add(w);});
+  var options=Array.from(words).filter(function(w){return w!==token&&w.toLowerCase().startsWith(token.toLowerCase());}).slice(0,6);
+  if(!options.length)return;
+  options.forEach(function(word,i){
+    var item=document.createElement('div');item.id='hint-'+i;item.dataset.word=word;
+    item.setAttribute('role','option');item.textContent=word;
+    item.onmousedown=function(e){e.preventDefault();hintIndex=i;insertHint();};
+    hints.appendChild(item);
+  });
+  var style=getComputedStyle(codeEl),line=parseFloat(style.lineHeight)||20;
+  var before=text.slice(0,end),col=before.slice(before.lastIndexOf('\n')+1).replace(/\t/g,'    ').length;
+  var x=15+col*parseFloat(style.fontSize)*0.61-codeEl.scrollLeft;
+  var y=11+before.split('\n').length*line-codeEl.scrollTop;
+  if(S.cfg.wrap){x=16;y=codeEl.clientHeight;}
+  hints.hidden=false;hintIndex=0;highlightHint();
+  hints.style.left=Math.max(0,Math.min(x,codeEl.clientWidth-hints.offsetWidth))+'px';
+  hints.style.top=Math.max(0,y+hints.offsetHeight>codeEl.clientHeight?y-line-hints.offsetHeight:y)+'px';
+}
+codeEl.addEventListener('keydown',function(e){
+  if(e.isComposing)return;
+  if((e.ctrlKey||e.metaKey)&&e.code==='Space'){e.preventDefault();e.stopPropagation();suggest(true);return;}
+  if(hints.hidden)return;
+  if(!['ArrowUp','ArrowDown','Enter','Tab','Escape'].includes(e.key)){
+    if(!['Shift','Control','Alt','Meta'].includes(e.key))hideHints();
+    return;
+  }
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.key==='Escape')hideHints();
+  else if(e.key==='Enter'||e.key==='Tab')insertHint();
+  else{hintIndex=(hintIndex+(e.key==='ArrowUp'?-1:1)+hints.children.length)%hints.children.length;highlightHint();}
+},true);
+codeEl.addEventListener('input',function(e){
+  if(!e.isComposing&&e.inputType==='insertText')suggest(false);else hideHints();
+});
+['blur','mousedown','scroll'].forEach(function(event){codeEl.addEventListener(event,hideHints);});
+
+var terminalInput=$('#terminalInput'),terminalOutput=$('#terminalOutput'),terminalBusy=false,terminalGeneration=0;
+function resetTerminal(){
+  ++terminalGeneration;
+  terminalOutput.textContent='';terminalInput.value='';
+  updateTerminal();
+}
+function updateTerminal(){
+  terminalInput.disabled=!nativeWorkspaceRoot||terminalBusy;
+  $('#terminalRun').disabled=terminalInput.disabled;
+  terminalInput.placeholder=!nativeWorkspaceRoot?'Сначала открой папку на компьютере':terminalBusy?'Ожидание завершения…':'Команда в папке проекта · Enter';
+  $('#terminalPath').textContent=nativeWorkspaceRoot||'Нет открытой папки';
+  $('#terminalPath').title=nativeWorkspaceRoot||'';
+}
+function appendTerminal(text){
+  terminalOutput.textContent=(terminalOutput.textContent+text+'\n').slice(-130000);
+  terminalOutput.scrollTop=terminalOutput.scrollHeight;
+}
+$('#terminalClear').onclick=function(){terminalOutput.textContent='';};
+$('#terminalForm').onsubmit=async function(event){
+  event.preventDefault();
+  var line=terminalInput.value.trim(),root=nativeWorkspaceRoot,generation=terminalGeneration;
+  if(!line||!root||workspaceChanging||terminalBusy||!S.session)return;
+  terminalBusy=true;terminalInput.value='';updateTerminal();
+  appendTerminal('› '+line);
+  try{
+    await flushNativeSaves();
+    if(generation!==terminalGeneration||workspaceChanging||root!==nativeWorkspaceRoot)return;
+    var result=await nativeInvoke('terminal_run',{root:root,line:line});
+    if(generation!==terminalGeneration)return;
+    appendTerminal(result[1]+'\nКод выхода '+result[0]);
+  }catch(e){if(generation===terminalGeneration)appendTerminal(String(e));}
+  finally{
+    terminalBusy=false;updateTerminal();
+    if(generation===terminalGeneration&&S.sbTab==='terminal')terminalInput.focus();
+  }
+};
+
 function init(){
 var had=load();
 if(!had||!FS.files().length)seedFiles();
